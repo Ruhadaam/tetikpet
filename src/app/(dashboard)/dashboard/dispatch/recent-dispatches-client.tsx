@@ -1,88 +1,183 @@
 "use client"
 
-import { useDataStore } from "@/stores/use-data-store"
-import { GlassCard } from "@/components/shared/glass-card"
+import { useMemo } from "react"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Clock, History, User, PackageMinus } from "lucide-react"
-import { formatNumber } from "@/lib/utils"
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableEmpty,
+  DataTableHead,
+  DataTableHeadCell,
+  DataTablePagination,
+  DataTableRow,
+  DataTableSortableHeadCell,
+} from "@/components/custom/data-table"
+import { SearchInput } from "@/components/custom/search-input"
+import { StatusBadge } from "@/components/custom/status-badge"
+import {
+  SearchableSelect,
+  type SearchableSelectOption,
+} from "@/components/custom/searchable-select"
+import { useTableQuery } from "@/hooks/use-table-query"
+import { Clock, History, PackageMinus, User, Users } from "lucide-react"
+import { formatDateTR, formatNumber } from "@/lib/utils"
+import type {
+  CustomerOption,
+  DispatchWithRelations,
+  PaginatedResponse,
+} from "@/types"
 
-export function RecentDispatchesClient() {
-  const { dispatches, products } = useDataStore()
+export function RecentDispatchesClient({
+  initialData,
+  customers,
+}: {
+  initialData: PaginatedResponse<DispatchWithRelations, { todayTotal: number }>
+  customers: CustomerOption[]
+}) {
+  const {
+    items,
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+    meta,
+    loading,
+    search,
+    setSearch,
+    filters,
+    setFilter,
+    sortBy,
+    sortDir,
+    toggleSort,
+    setPage,
+    setPageSize,
+    hasActiveFilters,
+  } = useTableQuery({
+    endpoint: "/api/dispatch/recent",
+    initialData,
+    initialFilters: { customerId: "ALL" },
+    defaultSortBy: "created_at",
+    defaultSortDir: "desc",
+  })
 
-  // Get today's dispatches for the summary
-  const todayDispatches = dispatches.filter(d => 
-    new Date(d.created_at).toDateString() === new Date().toDateString()
+  const customerOptions = useMemo<SearchableSelectOption[]>(
+    () => [
+      { value: "ALL", label: "Tüm Müşteriler" },
+      ...customers.map((c) => ({ value: c.id, label: c.name })),
+    ],
+    [customers]
   )
 
-  const totalToday = todayDispatches.reduce((acc, curr) => acc + curr.quantity, 0)
+  const todayTotal = meta?.todayTotal ?? 0
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-xl font-black tracking-tight flex items-center gap-2">
-          <History className="h-5 w-5 text-primary" /> Son Sevkiyat Kayıtları
-        </h3>
-        <div className="bg-destructive/10 text-destructive px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-widest">
-          Bugün Çıkan: {formatNumber(totalToday)} Adet
-        </div>
-      </div>
+    <DataTable
+      title="Son Sevkiyat Kayıtları"
+      loading={loading}
+      badge={
+        <StatusBadge variant="danger" mono>
+          Bugün Çıkan: {formatNumber(todayTotal)} Adet
+        </StatusBadge>
+      }
+      toolbar={
+        <>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Ürün veya müşteri ara..."
+            className="sm:w-56"
+          />
 
-      <GlassCard noPadding className="border-primary/5">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent border-b">
-              <TableHead className="py-4 px-6 font-bold text-[10px] uppercase tracking-[0.2em]">Zaman</TableHead>
-              <TableHead className="py-4 font-bold text-[10px] uppercase tracking-[0.2em]">Ürün</TableHead>
-              <TableHead className="py-4 font-bold text-[10px] uppercase tracking-[0.2em]">Alıcı / Müşteri</TableHead>
-              <TableHead className="py-4 text-center font-bold text-[10px] uppercase tracking-[0.2em]">Adet</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {dispatches.length > 0 ? (
-              dispatches.map((d) => (
-                <TableRow key={d.id} className="group hover:bg-destructive/[0.02] transition-colors border-b last:border-0">
-                  <TableCell className="py-4 px-6">
-                    <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
-                      <Clock className="h-3 w-3" />
-                      {new Date(d.created_at).toLocaleDateString("tr-TR")}
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-4">
-                    <span className="font-bold text-base">
-                      {products.find(prod => prod.id === d.product_id)?.name || "---"}
-                    </span>
-                  </TableCell>
-                  <TableCell className="py-4">
-                    <div className="flex items-center gap-2 font-semibold text-muted-foreground">
-                      <User className="h-3 w-3" />
-                      {d.customers?.name || "Silinmiş Müşteri"}
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-4 text-center">
-                    <span className="text-lg font-black text-destructive tabular-nums flex items-center justify-center gap-1">
-                      <PackageMinus className="h-4 w-4" />
-                      -{formatNumber(d.quantity)}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">
-                  Henüz sevkiyat kaydı bulunmuyor.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </GlassCard>
-    </div>
+          <div className="w-full sm:w-52">
+            <SearchableSelect
+              size="toolbar"
+              value={filters.customerId}
+              onValueChange={(val) => setFilter("customerId", val)}
+              options={customerOptions}
+              placeholder="Tüm Müşteriler"
+              searchPlaceholder="Müşteri ara..."
+              leadingIcon={<Users className="h-4 w-4" />}
+            />
+          </div>
+        </>
+      }
+      footer={
+        <DataTablePagination
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          loading={loading}
+        />
+      }
+    >
+      <DataTableHead>
+        <DataTableSortableHeadCell
+          sortKey="created_at"
+          currentSortBy={sortBy}
+          currentSortDir={sortDir}
+          onSort={toggleSort}
+        >
+          Tarih
+        </DataTableSortableHeadCell>
+        <DataTableHeadCell>Ürün</DataTableHeadCell>
+        <DataTableHeadCell>Alıcı / Müşteri</DataTableHeadCell>
+        <DataTableSortableHeadCell
+          sortKey="quantity"
+          currentSortBy={sortBy}
+          currentSortDir={sortDir}
+          onSort={toggleSort}
+          align="center"
+        >
+          Adet
+        </DataTableSortableHeadCell>
+      </DataTableHead>
+      <DataTableBody>
+        {items.length > 0 ? (
+          items.map((d) => (
+            <DataTableRow key={d.id}>
+              <DataTableCell>
+                <div className="flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
+                  <Clock className="h-3.5 w-3.5" />
+                  {formatDateTR(d.created_at)}
+                </div>
+              </DataTableCell>
+              <DataTableCell>
+                <span className="font-semibold text-sm text-foreground">
+                  {d.products?.name || "---"}
+                </span>
+              </DataTableCell>
+              <DataTableCell>
+                <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+                  <User className="h-3.5 w-3.5 shrink-0" />
+                  {d.customers?.name || "Silinmiş Müşteri"}
+                </div>
+              </DataTableCell>
+              <DataTableCell align="center">
+                <StatusBadge
+                  variant="danger"
+                  mono
+                  icon={<PackageMinus className="h-3.5 w-3.5" />}
+                >
+                  -{formatNumber(d.quantity)}
+                </StatusBadge>
+              </DataTableCell>
+            </DataTableRow>
+          ))
+        ) : (
+          <DataTableEmpty
+            colSpan={4}
+            icon={<History className="h-5 w-5" />}
+            title={
+              hasActiveFilters
+                ? "Eşleşen sevkiyat kaydı bulunamadı"
+                : "Henüz sevkiyat kaydı bulunmuyor"
+            }
+          />
+        )}
+      </DataTableBody>
+    </DataTable>
   )
 }

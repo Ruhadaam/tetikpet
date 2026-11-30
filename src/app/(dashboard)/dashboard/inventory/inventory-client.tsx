@@ -1,91 +1,237 @@
 "use client"
 
-import { useDataStore } from "@/stores/use-data-store"
-import { AddProductDialog } from "./add-product-dialog"
+import { useMemo } from "react"
 import { ProductActions } from "./product-actions"
+import { isSystemCategory } from "@/lib/constants"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Search } from "lucide-react"
-import { Input } from "@/components/ui/input"
-import { GlassCard } from "@/components/shared/glass-card"
-import { useState } from "react"
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableEmpty,
+  DataTableHead,
+  DataTableHeadCell,
+  DataTablePagination,
+  DataTableRow,
+  DataTableSortableHeadCell,
+} from "@/components/custom/data-table"
+import { SearchInput } from "@/components/custom/search-input"
+import { StatusBadge } from "@/components/custom/status-badge"
+import {
+  SearchableSelect,
+  type SearchableSelectOption,
+} from "@/components/custom/searchable-select"
+import { useTableQuery } from "@/hooks/use-table-query"
+import { AlertTriangle, Lock, Package, Tag } from "lucide-react"
+import { formatNumber } from "@/lib/utils"
+import type { PaginatedResponse, Product } from "@/types"
 
-export function InventoryClient() {
-  const { products } = useDataStore()
-  const [search, setSearch] = useState("")
+const STOCK_STATUS_OPTIONS: SearchableSelectOption[] = [
+  { value: "ALL", label: "Tüm Stoklar" },
+  { value: "LOW", label: "Kritik (<10)" },
+  { value: "NORMAL", label: "Normal (10+)" },
+]
 
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(search.toLowerCase()) || 
-    p.sku.toLowerCase().includes(search.toLowerCase())
+export function InventoryClient({
+  initialData,
+  categories,
+}: {
+  initialData: PaginatedResponse<Product, { totalStock: number }>
+  categories: string[]
+}) {
+  const {
+    items,
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+    meta,
+    loading,
+    search,
+    setSearch,
+    filters,
+    setFilter,
+    sortBy,
+    sortDir,
+    toggleSort,
+    setPage,
+    setPageSize,
+    hasActiveFilters,
+  } = useTableQuery({
+    endpoint: "/api/inventory",
+    initialData,
+    initialFilters: { category: "ALL", stockStatus: "ALL" },
+    defaultSortBy: "name",
+    defaultSortDir: "asc",
+  })
+
+  const categoryOptions = useMemo<SearchableSelectOption[]>(
+    () => [
+      { value: "ALL", label: "Tüm Kategoriler" },
+      ...categories.map((cat) => ({
+        value: cat,
+        label: cat,
+        icon: isSystemCategory(cat) ? (
+          <Lock className="h-3 w-3 text-primary/70" />
+        ) : undefined,
+      })),
+      { value: "UNCATEGORIZED", label: "Kategorisiz" },
+    ],
+    [categories]
   )
 
-  return (
-    <>
-      <div className="flex items-center gap-4 py-4 mb-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input 
-            placeholder="Ürün veya SKU ara..." 
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 h-11 bg-card/50 border-none shadow-sm rounded-lg"
-          />
-        </div>
-      </div>
+  const totalStock = meta?.totalStock ?? 0
 
-      <GlassCard noPadding>
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent border-b">
-              <TableHead className="py-5 px-6 font-bold text-xs uppercase tracking-wider">Ürün Adı</TableHead>
-              <TableHead className="py-5 font-bold text-xs uppercase tracking-wider">Stok Kodu (SKU)</TableHead>
-              <TableHead className="py-5 text-center font-bold text-xs uppercase tracking-wider">Mevcut Stok</TableHead>
-              <TableHead className="py-5 text-right px-6 font-bold text-xs uppercase tracking-wider">İşlemler</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredProducts.length > 0 ? (
-              filteredProducts.map((product) => (
-                <TableRow key={product.id} className="group hover:bg-muted/30 transition-colors border-b last:border-0">
-                  <TableCell className="py-5 px-6">
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-base">{product.name}</span>
-                      {product.stock_quantity < 10 && (
-                        <span className="text-[10px] text-destructive font-bold uppercase tracking-widest mt-0.5">Kritik Stok</span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-5">
-                    <code className="rounded-md bg-muted px-2 py-1 text-xs font-mono font-bold text-muted-foreground border border-muted-foreground/10">
-                      {product.sku}
-                    </code>
-                  </TableCell>
-                  <TableCell className="py-5 text-center">
-                    <span className={product.stock_quantity < 10 ? "text-lg font-black text-destructive tabular-nums" : "text-lg font-bold tabular-nums"}>
-                      {product.stock_quantity.toLocaleString()}
+  return (
+    <DataTable
+      title="Ürün Kataloğu"
+      loading={loading}
+      badge={
+        <StatusBadge variant="cobalt" mono>
+          {formatNumber(totalCount)} ürün
+        </StatusBadge>
+      }
+      toolbar={
+        <>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Ürün veya kategori ara..."
+            className="sm:w-60"
+          />
+
+          <div className="w-full sm:w-48">
+            <SearchableSelect
+              size="toolbar"
+              value={filters.category}
+              onValueChange={(val) => setFilter("category", val)}
+              options={categoryOptions}
+              placeholder="Tüm Kategoriler"
+              searchPlaceholder="Kategori ara..."
+              leadingIcon={<Tag className="h-4 w-4" />}
+            />
+          </div>
+
+          <div className="w-full sm:w-44">
+            <SearchableSelect
+              size="toolbar"
+              value={filters.stockStatus}
+              onValueChange={(val) => setFilter("stockStatus", val)}
+              options={STOCK_STATUS_OPTIONS}
+              placeholder="Tüm Stoklar"
+              searchPlaceholder="Durum ara..."
+              leadingIcon={<AlertTriangle className="h-4 w-4" />}
+            />
+          </div>
+        </>
+      }
+      footer={
+        <DataTablePagination
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          loading={loading}
+          extra={
+            <span>
+              Toplam Stok:{" "}
+              <strong className="font-mono text-foreground">
+                {formatNumber(totalStock)} Adet
+              </strong>
+            </span>
+          }
+        />
+      }
+    >
+      <DataTableHead>
+        <DataTableSortableHeadCell
+          sortKey="name"
+          currentSortBy={sortBy}
+          currentSortDir={sortDir}
+          onSort={toggleSort}
+        >
+          Ürün Adı
+        </DataTableSortableHeadCell>
+        <DataTableSortableHeadCell
+          sortKey="category"
+          currentSortBy={sortBy}
+          currentSortDir={sortDir}
+          onSort={toggleSort}
+        >
+          Kategori
+        </DataTableSortableHeadCell>
+        <DataTableSortableHeadCell
+          sortKey="stock_quantity"
+          currentSortBy={sortBy}
+          currentSortDir={sortDir}
+          onSort={toggleSort}
+          align="center"
+        >
+          Mevcut Stok
+        </DataTableSortableHeadCell>
+        <DataTableHeadCell align="right">İşlemler</DataTableHeadCell>
+      </DataTableHead>
+      <DataTableBody>
+        {items.length > 0 ? (
+          items.map((product) => {
+            const lockedCategory = isSystemCategory(product.category)
+            const isLow = product.stock_quantity < 10
+            return (
+              <DataTableRow key={product.id}>
+                <DataTableCell>
+                  <div className="flex flex-col">
+                    <span className="font-semibold text-sm text-foreground">
+                      {product.name}
                     </span>
-                  </TableCell>
-                  <TableCell className="py-5 text-right px-6">
-                    <ProductActions product={product} />
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={4} className="h-40 text-center text-muted-foreground italic">
-                  {search ? "Arama kriterine uygun ürün bulunamadı." : "Henüz ürün eklenmemiş."}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </GlassCard>
-    </>
+                    {isLow && (
+                      <span className="text-[10px] text-destructive font-semibold uppercase tracking-wider mt-0.5">
+                        Kritik Stok
+                      </span>
+                    )}
+                  </div>
+                </DataTableCell>
+                <DataTableCell>
+                  {product.category ? (
+                    <StatusBadge
+                      variant={lockedCategory ? "cobalt" : "cyan"}
+                      icon={lockedCategory ? <Lock className="h-3 w-3" /> : undefined}
+                    >
+                      {product.category}
+                    </StatusBadge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground/60">—</span>
+                  )}
+                </DataTableCell>
+                <DataTableCell align="center">
+                  {isLow ? (
+                    <StatusBadge variant="danger" mono>
+                      {formatNumber(product.stock_quantity)}
+                    </StatusBadge>
+                  ) : (
+                    <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+                      {formatNumber(product.stock_quantity)}
+                    </span>
+                  )}
+                </DataTableCell>
+                <DataTableCell align="right">
+                  <ProductActions product={product} categories={categories} />
+                </DataTableCell>
+              </DataTableRow>
+            )
+          })
+        ) : (
+          <DataTableEmpty
+            colSpan={4}
+            icon={<Package className="h-5 w-5" />}
+            title={
+              hasActiveFilters
+                ? "Eşleşen ürün bulunamadı"
+                : "Henüz ürün eklenmemiş"
+            }
+          />
+        )}
+      </DataTableBody>
+    </DataTable>
   )
 }

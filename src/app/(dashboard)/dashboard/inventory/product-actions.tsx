@@ -2,7 +2,9 @@
 
 import { useState } from "react"
 import { deleteProduct, updateProduct } from "@/actions/data.actions"
-import { Product } from "@/types"
+import { isSystemCategory } from "@/lib/constants"
+import { cn, formatNumber } from "@/lib/utils"
+import type { Product } from "@/types"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,43 +14,56 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { MoreHorizontal, Pencil, Trash2, Box, AlertTriangle } from "lucide-react"
+import { MoreHorizontal, Pencil, Trash2, Box, AlertTriangle, Lock } from "lucide-react"
 import { toast } from "sonner"
-import { LoadingButton } from "@/components/shared/loading-button"
+import { ActionButton } from "@/components/custom/action-button"
 
-export function ProductActions({ 
-  product
-}: { 
+export function ProductActions({
+  product,
+  categories = [],
+}: {
   product: Product
+  categories?: string[]
 }) {
   const [isUpdateOpen, setIsUpdateOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  
+
   const [formData, setFormData] = useState({
     name: product.name,
-    sku: product.sku,
-    stock_quantity: product.stock_quantity,
+    category: product.category ?? "",
   })
+
+  function handleOpenUpdate(nextOpen: boolean) {
+    if (nextOpen) {
+      setFormData({
+        name: product.name,
+        category: product.category ?? "",
+      })
+    }
+    setIsUpdateOpen(nextOpen)
+  }
 
   async function onUpdate(e: React.FormEvent) {
     e.preventDefault()
-    if (!formData.name || !formData.sku) return
+    if (!formData.name.trim()) return
 
     setLoading(true)
     try {
-      await updateProduct(product.id, formData)
+      await updateProduct(product.id, {
+        name: formData.name.trim(),
+        category: formData.category.trim() || null,
+      })
       toast.success("Ürün başarıyla güncellendi.")
       setIsUpdateOpen(false)
-    } catch (error: any) {
-      toast.error(error.message || "Hata oluştu.")
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Hata oluştu.")
     } finally {
       setLoading(false)
     }
@@ -60,8 +75,8 @@ export function ProductActions({
       await deleteProduct(product.id)
       toast.success("Ürün silindi.")
       setIsDeleteOpen(false)
-    } catch (error: any) {
-      toast.error(error.message || "Hata oluştu.")
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Hata oluştu.")
     } finally {
       setLoading(false)
     }
@@ -71,19 +86,26 @@ export function ProductActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-9 w-9 p-0 hover:bg-muted rounded-full">
-            <MoreHorizontal className="h-5 w-5" />
+          <Button
+            variant="ghost"
+            aria-label="Ürün işlemleri"
+            className="h-8 w-8 p-0 hover:bg-muted rounded-lg"
+          >
+            <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[180px] rounded-lg shadow-xl border-none p-1.5">
-          <DropdownMenuItem 
-            onClick={() => setIsUpdateOpen(true)}
-            className="rounded-lg py-2.5 cursor-pointer font-medium"
+        <DropdownMenuContent
+          align="end"
+          className="w-[170px] rounded-xl shadow-xl border border-border p-1"
+        >
+          <DropdownMenuItem
+            onClick={() => handleOpenUpdate(true)}
+            className="rounded-lg py-2 cursor-pointer font-medium"
           >
             <Pencil className="mr-2 h-4 w-4 text-muted-foreground" /> Düzenle
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="text-destructive focus:text-destructive focus:bg-destructive/10 rounded-lg py-2.5 cursor-pointer font-medium"
+            className="text-destructive focus:text-destructive focus:bg-destructive/10 rounded-lg py-2 cursor-pointer font-medium"
             onClick={() => setIsDeleteOpen(true)}
           >
             <Trash2 className="mr-2 h-4 w-4" /> Sil
@@ -91,120 +113,147 @@ export function ProductActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Update Dialog */}
-      <Dialog open={isUpdateOpen} onOpenChange={setIsUpdateOpen}>
-        <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden rounded-lg border-none shadow-2xl">
+      <Dialog open={isUpdateOpen} onOpenChange={handleOpenUpdate}>
+        <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden">
           <form onSubmit={onUpdate}>
-            <div className="p-8 space-y-6">
-              <DialogHeader className="text-left space-y-1">
-                <div className="flex items-center gap-2">
+            <div className="p-7 space-y-5">
+              <DialogHeader className="text-left space-y-1.5">
+                <div className="flex items-center gap-2.5">
                   <div className="bg-primary/10 p-2 rounded-lg text-primary">
                     <Box className="h-5 w-5" />
                   </div>
-                  <DialogTitle className="text-2xl font-bold tracking-tight">Ürünü Düzenle</DialogTitle>
+                  <DialogTitle className="font-heading text-xl font-bold tracking-tight">
+                    Ürünü Düzenle
+                  </DialogTitle>
                 </div>
-                <DialogDescription className="font-medium text-muted-foreground">
-                  Katalog bilgilerini ve stok durumunu güncelleyin.
-                </DialogDescription>
               </DialogHeader>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
-                    Stok Kodu (SKU)
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground">
+                    Ürün Adı
                   </label>
                   <Input
-                    value={formData.sku}
-                    onChange={(e) => setFormData({ ...formData, sku: e.target.value.toUpperCase() })}
-                    className="h-12 bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-4 uppercase font-mono"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5"
+                    required
                   />
                 </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
+                <div className="space-y-1.5 sm:col-span-1">
+                  <label className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground">
                     Mevcut Stok
                   </label>
-                  <Input
-                    type="number"
-                    value={formData.stock_quantity}
-                    onChange={(e) => setFormData({ ...formData, stock_quantity: parseInt(e.target.value) || 0 })}
-                    className="h-12 bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-4 font-bold"
-                  />
+                  <div className="h-11 flex items-center bg-muted/50 border border-border/70 rounded-lg px-3.5 font-mono font-bold tabular-nums text-muted-foreground text-sm">
+                    {formatNumber(product.stock_quantity)} Adet
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
-                  Ürün Adı
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground">
+                  Kategori
                 </label>
                 <Input
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="h-12 bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-4"
+                  list={`edit-product-categories-${product.id}`}
+                  placeholder="Örn: Preform, Kapak, Şişe..."
+                  value={formData.category}
+                  onChange={(e) =>
+                    setFormData({ ...formData, category: e.target.value })
+                  }
+                  className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5"
                 />
+                {categories.length > 0 && (
+                  <>
+                    <datalist id={`edit-product-categories-${product.id}`}>
+                      {categories.map((cat) => (
+                        <option key={cat} value={cat} />
+                      ))}
+                    </datalist>
+                    <div className="flex flex-wrap gap-1.5 pt-1.5">
+                      {categories.map((cat) => {
+                        const isSelected =
+                          formData.category.trim().toLocaleLowerCase("tr-TR") ===
+                          cat.toLocaleLowerCase("tr-TR")
+                        const locked = isSystemCategory(cat)
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                category: isSelected ? "" : cat,
+                              })
+                            }
+                            className={cn(
+                              "btn-motion inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold border cursor-pointer",
+                              isSelected
+                                ? "bg-primary text-primary-foreground border-primary"
+                                : "bg-muted/60 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                            )}
+                          >
+                            {locked && <Lock className="h-3 w-3" />}
+                            {cat}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
-
-              <DialogFooter className="gap-3 pt-4">
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  onClick={() => setIsUpdateOpen(false)}
-                  className="px-6 font-bold"
-                >
-                  İptal
-                </Button>
-                <LoadingButton 
-                  type="submit" 
-                  className="rounded-lg font-bold shadow-md px-8"
-                  loading={loading}
-                >
-                  Güncellemeyi Kaydet
-                </LoadingButton>
-              </DialogFooter>
             </div>
+
+            <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
+              <ActionButton
+                variant="ghost"
+                onClick={() => setIsUpdateOpen(false)}
+              >
+                İptal
+              </ActionButton>
+              <ActionButton type="submit" loading={loading}>
+                Güncellemeyi Kaydet
+              </ActionButton>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
       <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-        <DialogContent className="sm:max-w-[400px] p-0 overflow-hidden rounded-lg border-none shadow-2xl">
-          <div className="p-8 space-y-6">
-            <DialogHeader className="text-left space-y-1">
-              <div className="flex items-center gap-2">
+        <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
+          <div className="p-7 space-y-4">
+            <DialogHeader className="text-left space-y-1.5">
+              <div className="flex items-center gap-2.5">
                 <div className="bg-destructive/10 p-2 rounded-lg text-destructive">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
-                <DialogTitle className="text-2xl font-bold tracking-tight text-destructive">Ürünü Sil?</DialogTitle>
+                <DialogTitle className="font-heading text-xl font-bold tracking-tight text-destructive">
+                  Ürünü Sil?
+                </DialogTitle>
               </div>
-              <DialogDescription className="font-medium text-muted-foreground">
-                Katalogdan kalıcı olarak kaldırılacak.
-              </DialogDescription>
             </DialogHeader>
-            <p className="text-muted-foreground font-medium leading-relaxed">
-              <strong className="text-foreground">{product.name}</strong> ({product.sku}) ürünü silinecek. Bu işlem geri alınamaz.
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              <strong className="text-foreground">{product.name}</strong> silinecek.
             </p>
-            
-            <DialogFooter className="gap-3 pt-4">
-              <Button 
-                type="button" 
-                variant="ghost" 
-                onClick={() => setIsDeleteOpen(false)}
-                className="px-6 font-bold"
-              >
-                İptal
-              </Button>
-              <LoadingButton 
-                variant="destructive" 
-                onClick={onDelete} 
-                loading={loading}
-                className="rounded-lg font-bold shadow-md px-8"
-              >
-                Evet, Sil
-              </LoadingButton>
-            </DialogFooter>
           </div>
+
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
+            <ActionButton
+              variant="ghost"
+              onClick={() => setIsDeleteOpen(false)}
+            >
+              İptal
+            </ActionButton>
+            <ActionButton
+              variant="danger"
+              onClick={onDelete}
+              loading={loading}
+            >
+              Evet, Sil
+            </ActionButton>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
   )
 }
-

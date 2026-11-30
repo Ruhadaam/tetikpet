@@ -2,130 +2,178 @@
 
 import { useState } from "react"
 import { createProduct } from "@/actions/data.actions"
-import { useDataStore } from "@/stores/use-data-store"
+import { isSystemCategory } from "@/lib/constants"
+import { cn } from "@/lib/utils"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Plus, Box } from "lucide-react"
+import { Plus, Box, Lock } from "lucide-react"
 import { toast } from "sonner"
-import { LoadingButton } from "@/components/shared/loading-button"
+import { ActionButton } from "@/components/custom/action-button"
 
-export function AddProductDialog() {
+export function AddProductDialog({ categories = [] }: { categories?: string[] }) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  
+
   const [formData, setFormData] = useState({
     name: "",
-    sku: "",
+    category: "",
     stock_quantity: 0,
   })
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!formData.name || !formData.sku) {
+    if (!formData.name.trim()) {
       toast.error("Lütfen tüm zorunlu alanları doldurun.")
       return
     }
 
     setLoading(true)
     try {
-      await createProduct(formData)
-      await useDataStore.getState().fetchAll()
+      await createProduct({
+        name: formData.name.trim(),
+        category: formData.category.trim() || null,
+        stock_quantity: formData.stock_quantity,
+      })
       toast.success("Ürün başarıyla kataloğa eklendi.")
       setOpen(false)
       setFormData({
         name: "",
-        sku: "",
+        category: "",
         stock_quantity: 0,
       })
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error)
-      toast.error(error.message || "Ürün eklenirken bir hata oluştu.")
+      toast.error(
+        error instanceof Error ? error.message : "Ürün eklenirken bir hata oluştu."
+      )
     } finally {
       setLoading(false)
     }
   }
 
-  const isFormValid = formData.name && formData.sku
+  const isFormValid = formData.name.trim() !== ""
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <LoadingButton variant="premium" size="lg" className="rounded-lg px-6">
-          <Plus className="mr-2 h-5 w-5" /> Yeni Ürün
-        </LoadingButton>
+        <ActionButton size="lg" icon={<Plus className="h-4 w-4" />}>
+          Yeni Ürün
+        </ActionButton>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden rounded-lg border-none shadow-2xl">
+      <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden">
         <form onSubmit={onSubmit}>
-          <div className="p-8 space-y-6">
-            <DialogHeader className="text-left space-y-1">
-              <div className="flex items-center gap-2">
+          <div className="p-7 space-y-5">
+            <DialogHeader className="text-left space-y-1.5">
+              <div className="flex items-center gap-2.5">
                 <div className="bg-primary/10 p-2 rounded-lg text-primary">
                   <Box className="h-5 w-5" />
                 </div>
-                <DialogTitle className="text-2xl font-bold tracking-tight">Ürün Tanımla</DialogTitle>
+                <DialogTitle className="font-heading text-xl font-bold tracking-tight">
+                  Ürün Tanımla
+                </DialogTitle>
               </div>
-              <DialogDescription className="font-medium text-muted-foreground">
-                Kataloğa yeni bir ürün ve başlangıç stoğu ekleyin.
-              </DialogDescription>
             </DialogHeader>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
-                  Stok Kodu (SKU)
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground">
+                  Ürün Adı
                 </label>
                 <Input
-                  placeholder="KAPAK-01"
-                  value={formData.sku}
-                  onChange={(e) => setFormData({ ...formData, sku: e.target.value.toUpperCase() })}
-                  className="h-12 bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-4 uppercase font-mono"
+                  placeholder="Örn: Mavi Plastik Kapak"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5"
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
+              <div className="space-y-1.5 sm:col-span-1">
+                <label className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground">
                   Başlangıç Stoku
                 </label>
                 <Input
                   type="number"
+                  min={0}
                   value={formData.stock_quantity}
-                  onChange={(e) => setFormData({ ...formData, stock_quantity: parseInt(e.target.value) || 0 })}
-                  className="h-12 bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-4"
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      stock_quantity: parseInt(e.target.value, 10) || 0,
+                    })
+                  }
+                  className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5 font-mono font-semibold"
                 />
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
-                Ürün Adı
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground">
+                Kategori
               </label>
               <Input
-                placeholder="Örn: Mavi Plastik Kapak"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="h-12 bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-4"
-                required
+                list="add-product-category-suggestions"
+                placeholder="Örn: Preform, Kapak, Şişe..."
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5"
               />
+              {categories.length > 0 && (
+                <>
+                  <datalist id="add-product-category-suggestions">
+                    {categories.map((cat) => (
+                      <option key={cat} value={cat} />
+                    ))}
+                  </datalist>
+                  <div className="flex flex-wrap gap-1.5 pt-1.5">
+                    {categories.map((cat) => {
+                      const isSelected =
+                        formData.category.trim().toLocaleLowerCase("tr-TR") ===
+                        cat.toLocaleLowerCase("tr-TR")
+                      const locked = isSystemCategory(cat)
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              category: isSelected ? "" : cat,
+                            })
+                          }
+                          className={cn(
+                            "btn-motion inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold border cursor-pointer",
+                            isSelected
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-muted/60 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                          )}
+                        >
+                          {locked && <Lock className="h-3 w-3" />}
+                          {cat}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
             </div>
-
-            <DialogFooter className="pt-4">
-              <LoadingButton 
-                type="submit" 
-                className="rounded-lg font-bold shadow-md transition-transform active:scale-95 px-8"
-                loading={loading}
-                disabled={!isFormValid}
-              >
-                Ürünü Kaydet
-              </LoadingButton>
-            </DialogFooter>
           </div>
+
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4">
+            <ActionButton
+              type="submit"
+              loading={loading}
+              disabled={!isFormValid}
+            >
+              Ürünü Kaydet
+            </ActionButton>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

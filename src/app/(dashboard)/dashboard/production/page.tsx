@@ -1,34 +1,34 @@
-import { getMachines, getProducts, getTodayProductions } from "@/actions/data.actions"
+import {
+  getMachineOptions,
+  getProductOptions,
+  getProductRecipes,
+} from "@/lib/data/queries"
+import { queryTodayProductionsTable } from "@/lib/data/table-queries"
 import { ProductionForm } from "./production-form"
 import { PageHeader } from "@/components/shared/page-header"
-import { StoreInitializer } from "@/components/shared/store-initializer"
 import { TodayProductionsClient } from "./today-productions-client"
 
 export default async function ProductionEntryPage() {
-  const [machines, products, productions] = await Promise.all([
-    getMachines(),
-    getProducts(),
-    getTodayProductions()
+  const [machines, products, recipes, todayData] = await Promise.all([
+    getMachineOptions(),
+    getProductOptions(),
+    getProductRecipes(),
+    queryTodayProductionsTable({ page: 1, pageSize: 10 }),
   ])
 
   return (
-    <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <StoreInitializer 
-        machines={machines} 
-        products={products} 
-        productions={productions} 
-      />
+    <div className="space-y-10">
+      <PageHeader title="Üretim Girişi" />
 
-      <PageHeader 
-        title="Üretim Girişi" 
-        description="Tamamlanan üretim adetlerini sisteme girerek stokları güncelleyin."
-      />
+      <div className="space-y-12">
+        <ProductionForm products={products} machines={machines} recipes={recipes} />
 
-      <div className="space-y-16">
-        <ProductionForm products={products} machines={machines} />
-        
-        <div className="max-w-5xl mx-auto pt-8 border-t border-primary/5">
-          <TodayProductionsClient />
+        <div className="max-w-5xl mx-auto pt-4">
+          <TodayProductionsClient
+            initialData={todayData}
+            products={products}
+            machines={machines}
+          />
         </div>
       </div>
     </div>

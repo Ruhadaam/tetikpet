@@ -1,46 +1,79 @@
 import { APP_NAME, APP_DESCRIPTION } from "@/lib/constants"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Factory } from "lucide-react"
+import { LoadingButton } from "@/components/shared/loading-button"
 import Link from "next/link"
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
-      <div className="w-full max-w-md space-y-8 glass p-8 rounded-2xl shadow-xl border border-white/20 dark:border-white/5 animate-in zoom-in duration-500">
-        <div className="flex flex-col items-center text-center space-y-2">
-          <div className="rounded-2xl bg-primary p-3 text-primary-foreground shadow-lg">
-            <Factory className="h-8 w-8" />
+    <div className="rail-sidebar relative flex min-h-dvh items-center justify-center p-4 overflow-hidden">
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(0,164,228,0.22),transparent)]"
+        aria-hidden="true"
+      />
+      <div className="surface-card relative z-10 w-full max-w-md space-y-7 rounded-2xl p-8 text-foreground">
+        <div className="flex flex-col items-center text-center space-y-2.5">
+          <div className="h-14 w-52 overflow-hidden">
+            <img
+              src="/TetikpetLogo.png"
+              alt={APP_NAME}
+              className="h-full w-full object-contain"
+            />
           </div>
-          <h1 className="text-3xl font-bold tracking-tight mt-4">{APP_NAME}</h1>
-          <p className="text-muted-foreground">{APP_DESCRIPTION}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/75 pt-1">
+            {APP_DESCRIPTION}
+          </p>
         </div>
 
-        <form className="space-y-6 mt-8">
-          <div className="space-y-2">
-            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="email">
+        <form className="space-y-5">
+          <div className="space-y-1.5">
+            <label
+              className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground"
+              htmlFor="email"
+            >
               E-posta
             </label>
-            <Input id="email" placeholder="ornek@tetikpet.com" type="email" required className="bg-background/50" />
+            <Input
+              id="email"
+              placeholder="ornek@tetikpet.com"
+              type="email"
+              required
+              className="h-11 bg-background border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15"
+            />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="password">
+              <label
+                className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground"
+                htmlFor="password"
+              >
                 Şifre
               </label>
-              <Link href="#" className="text-xs text-primary hover:underline">
+              <Link href="#" className="text-xs font-medium text-primary hover:underline">
                 Şifremi unuttum
               </Link>
             </div>
-            <Input id="password" type="password" required className="bg-background/50" />
+            <Input
+              id="password"
+              type="password"
+              required
+              className="h-11 bg-background border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15"
+            />
           </div>
-          <Button className="w-full h-11 text-base shadow-lg transition-transform active:scale-95" type="submit">
+          <LoadingButton
+            variant="premium"
+            size="lg"
+            className="w-full h-11 text-sm font-semibold rounded-lg"
+            type="submit"
+          >
             Giriş Yap
-          </Button>
+          </LoadingButton>
         </form>
 
-        <p className="text-center text-sm text-muted-foreground">
-          Hesabınız yok mu? <Link href="#" className="text-primary font-medium hover:underline">Yöneticiyle iletişime geçin</Link>
+        <p className="text-center text-xs text-muted-foreground pt-1">
+          Hesabınız yok mu?{" "}
+          <Link href="#" className="text-primary font-semibold hover:underline">
+            Yöneticiyle iletişime geçin
+          </Link>
         </p>
       </div>
     </div>

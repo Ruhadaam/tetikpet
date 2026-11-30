@@ -1,27 +1,35 @@
-import { getProducts, getMachines } from "@/actions/data.actions"
+import { getCategories, getProducts } from "@/lib/data/queries"
+import { queryInventoryTable } from "@/lib/data/table-queries"
+import { SYSTEM_CATEGORIES, isSystemCategory } from "@/lib/constants"
 import { AddProductDialog } from "./add-product-dialog"
 import { PageHeader } from "@/components/shared/page-header"
-import { StoreInitializer } from "@/components/shared/store-initializer"
 import { InventoryClient } from "./inventory-client"
 
 export default async function InventoryPage() {
-  const [products, machines] = await Promise.all([
+  const [inventoryData, dbCategories, products] = await Promise.all([
+    queryInventoryTable({ page: 1, pageSize: 10 }),
+    getCategories(),
     getProducts(),
-    getMachines()
   ])
 
+  const customCategories = Array.from(
+    new Set(
+      [
+        ...dbCategories.map((c) => c.name.trim()),
+        ...products.map((p) => p.category?.trim() ?? ""),
+      ].filter((c) => c !== "" && !isSystemCategory(c))
+    )
+  ).sort((a, b) => a.localeCompare(b, "tr-TR"))
+
+  const categories = [...SYSTEM_CATEGORIES, ...customCategories]
+
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <StoreInitializer products={products} machines={machines} />
-      
-      <PageHeader 
-        title="Stok Durumu" 
-        description="Mevcut ürün kataloğunuzu ve anlık stok seviyelerini takip edin."
-      >
-        <AddProductDialog />
+    <div>
+      <PageHeader title="Stok Durumu">
+        <AddProductDialog categories={categories} />
       </PageHeader>
 
-      <InventoryClient />
+      <InventoryClient initialData={inventoryData} categories={categories} />
     </div>
   )
 }

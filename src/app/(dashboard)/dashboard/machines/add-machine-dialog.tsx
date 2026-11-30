@@ -2,11 +2,9 @@
 
 import { useState } from "react"
 import { createMachine } from "@/actions/data.actions"
-import { useDataStore } from "@/stores/use-data-store"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -15,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Plus, Cpu } from "lucide-react"
 import { toast } from "sonner"
-import { LoadingButton } from "@/components/shared/loading-button"
+import { ActionButton } from "@/components/custom/action-button"
 
 export function AddMachineDialog() {
   const [open, setOpen] = useState(false)
@@ -32,13 +30,14 @@ export function AddMachineDialog() {
     setLoading(true)
     try {
       await createMachine(name.trim())
-      await useDataStore.getState().fetchAll()
       toast.success("Makine başarıyla eklendi.")
       setOpen(false)
       setName("")
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error)
-      toast.error(error.message || "Makine eklenirken bir hata oluştu.")
+      toast.error(
+        error instanceof Error ? error.message : "Makine eklenirken bir hata oluştu."
+      )
     } finally {
       setLoading(false)
     }
@@ -47,48 +46,46 @@ export function AddMachineDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <LoadingButton variant="premium" size="lg" className="rounded-lg px-6">
-          <Plus className="mr-2 h-5 w-5" /> Yeni Makine
-        </LoadingButton>
+        <ActionButton size="lg" icon={<Plus className="h-4 w-4" />}>
+          Yeni Makine
+        </ActionButton>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[450px] p-0 overflow-hidden rounded-lg border-none shadow-2xl">
+      <DialogContent className="sm:max-w-[450px] p-0 overflow-hidden">
         <form onSubmit={onSubmit}>
-          <div className="p-8 space-y-6">
-            <DialogHeader className="text-left space-y-1">
-              <div className="flex items-center gap-2">
+          <div className="p-7 space-y-5">
+            <DialogHeader className="text-left space-y-1.5">
+              <div className="flex items-center gap-2.5">
                 <div className="bg-primary/10 p-2 rounded-lg text-primary">
                   <Cpu className="h-5 w-5" />
                 </div>
-                <DialogTitle className="text-2xl font-bold tracking-tight">Makine Ekle</DialogTitle>
+                <DialogTitle className="font-heading text-xl font-bold tracking-tight">
+                  Makine Ekle
+                </DialogTitle>
               </div>
-              <DialogDescription className="font-medium text-muted-foreground">
-                Üretim hattınıza yeni bir güç katın.
-              </DialogDescription>
             </DialogHeader>
-            <div className="space-y-3">
-              <label htmlFor="name" className="text-xs font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="name"
+                className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground"
+              >
                 Makine Tanımlayıcı Adı
               </label>
               <Input
                 id="name"
-                placeholder="Örn: CNC-01 (Torna)"
+                placeholder="Örn: Şişirme Makinesi-01"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoFocus
-                className="h-14 text-lg bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-5"
+                className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5"
               />
             </div>
-            
-            <DialogFooter className="pt-4">
-              <LoadingButton 
-                type="submit" 
-                className="rounded-lg font-bold shadow-md transition-transform active:scale-95 px-8"
-                loading={loading}
-              >
-                Sisteme Kaydet
-              </LoadingButton>
-            </DialogFooter>
           </div>
+
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4">
+            <ActionButton type="submit" loading={loading}>
+              Sisteme Kaydet
+            </ActionButton>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

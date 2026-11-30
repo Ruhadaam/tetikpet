@@ -29,11 +29,19 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   )
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+function TableBody({
+  className,
+  animated = true,
+  ...props
+}: React.ComponentProps<"tbody"> & { animated?: boolean }) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
+      className={cn(
+        "[&_tr:last-child]:border-0",
+        animated && "table-rows-animate",
+        className
+      )}
       {...props}
     />
   )

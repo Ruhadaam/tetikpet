@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { deleteCustomer, updateCustomer } from "@/actions/data.actions"
-import { Customer } from "@/types"
+import type { Customer } from "@/types"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +12,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -21,35 +20,39 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { MoreHorizontal, Pencil, Trash2, User, AlertTriangle } from "lucide-react"
 import { toast } from "sonner"
-import { LoadingButton } from "@/components/shared/loading-button"
-import { useDataStore } from "@/stores/use-data-store"
+import { ActionButton } from "@/components/custom/action-button"
 
-export function CustomerActions({ 
-  customer
-}: { 
-  customer: Customer
-}) {
+export function CustomerActions({ customer }: { customer: Customer }) {
   const [isUpdateOpen, setIsUpdateOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  
+
   const [formData, setFormData] = useState({
     name: customer.name,
-    phone: customer.phone,
+    phone: customer.phone ?? "",
   })
+
+  function handleOpenUpdate(nextOpen: boolean) {
+    if (nextOpen) {
+      setFormData({ name: customer.name, phone: customer.phone ?? "" })
+    }
+    setIsUpdateOpen(nextOpen)
+  }
 
   async function onUpdate(e: React.FormEvent) {
     e.preventDefault()
-    if (!formData.name) return
+    if (!formData.name.trim()) return
 
     setLoading(true)
     try {
-      await updateCustomer(customer.id, formData)
-      await useDataStore.getState().fetchAll()
+      await updateCustomer(customer.id, {
+        name: formData.name.trim(),
+        phone: formData.phone.trim(),
+      })
       toast.success("Müşteri başarıyla güncellendi.")
       setIsUpdateOpen(false)
-    } catch (error: any) {
-      toast.error(error.message || "Hata oluştu.")
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Hata oluştu.")
     } finally {
       setLoading(false)
     }
@@ -59,11 +62,10 @@ export function CustomerActions({
     setLoading(true)
     try {
       await deleteCustomer(customer.id)
-      await useDataStore.getState().fetchAll()
       toast.success("Müşteri silindi.")
       setIsDeleteOpen(false)
-    } catch (error: any) {
-      toast.error(error.message || "Hata oluştu.")
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Hata oluştu.")
     } finally {
       setLoading(false)
     }
@@ -73,19 +75,26 @@ export function CustomerActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-9 w-9 p-0 hover:bg-muted rounded-full">
-            <MoreHorizontal className="h-5 w-5" />
+          <Button
+            variant="ghost"
+            aria-label="Müşteri işlemleri"
+            className="h-8 w-8 p-0 hover:bg-muted rounded-lg"
+          >
+            <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[180px] rounded-lg shadow-xl border-none p-1.5">
-          <DropdownMenuItem 
-            onClick={() => setIsUpdateOpen(true)}
-            className="rounded-lg py-2.5 cursor-pointer font-medium"
+        <DropdownMenuContent
+          align="end"
+          className="w-[170px] rounded-xl shadow-xl border border-border p-1"
+        >
+          <DropdownMenuItem
+            onClick={() => handleOpenUpdate(true)}
+            className="rounded-lg py-2 cursor-pointer font-medium"
           >
             <Pencil className="mr-2 h-4 w-4 text-muted-foreground" /> Düzenle
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="text-destructive focus:text-destructive focus:bg-destructive/10 rounded-lg py-2.5 cursor-pointer font-medium"
+            className="text-destructive focus:text-destructive focus:bg-destructive/10 rounded-lg py-2 cursor-pointer font-medium"
             onClick={() => setIsDeleteOpen(true)}
           >
             <Trash2 className="mr-2 h-4 w-4" /> Sil
@@ -93,104 +102,94 @@ export function CustomerActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Update Dialog */}
-      <Dialog open={isUpdateOpen} onOpenChange={setIsUpdateOpen}>
-        <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden rounded-lg border-none shadow-2xl">
+      <Dialog open={isUpdateOpen} onOpenChange={handleOpenUpdate}>
+        <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden">
           <form onSubmit={onUpdate}>
-            <div className="p-8 space-y-6">
-              <DialogHeader className="text-left space-y-1">
-                <div className="flex items-center gap-2">
+            <div className="p-7 space-y-5">
+              <DialogHeader className="text-left space-y-1.5">
+                <div className="flex items-center gap-2.5">
                   <div className="bg-primary/10 p-2 rounded-lg text-primary">
                     <User className="h-5 w-5" />
                   </div>
-                  <DialogTitle className="text-2xl font-bold tracking-tight">Müşteriyi Düzenle</DialogTitle>
+                  <DialogTitle className="font-heading text-xl font-bold tracking-tight">
+                    Müşteriyi Düzenle
+                  </DialogTitle>
                 </div>
-                <DialogDescription className="font-medium text-muted-foreground">
-                  Müşteri bilgilerini güncelleyin.
-                </DialogDescription>
               </DialogHeader>
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground">
                   Firma / Müşteri Adı
                 </label>
                 <Input
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="h-12 bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-4"
+                  className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5"
+                  required
                 />
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60 px-1">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground">
                   Telefon Numarası
                 </label>
                 <Input
+                  type="tel"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="h-12 bg-muted/30 border-none focus-visible:ring-primary/40 rounded-lg px-4"
+                  className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5 font-mono"
                 />
               </div>
-
-              <DialogFooter className="gap-3 pt-4">
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  onClick={() => setIsUpdateOpen(false)}
-                  className="px-6 font-bold"
-                >
-                  İptal
-                </Button>
-                <LoadingButton 
-                  type="submit" 
-                  className="rounded-lg font-bold shadow-md px-8"
-                  loading={loading}
-                >
-                  Güncellemeyi Kaydet
-                </LoadingButton>
-              </DialogFooter>
             </div>
+
+            <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
+              <ActionButton
+                variant="ghost"
+                onClick={() => setIsUpdateOpen(false)}
+              >
+                İptal
+              </ActionButton>
+              <ActionButton type="submit" loading={loading}>
+                Güncellemeyi Kaydet
+              </ActionButton>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
       <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-        <DialogContent className="sm:max-w-[400px] p-0 overflow-hidden rounded-lg border-none shadow-2xl">
-          <div className="p-8 space-y-6">
-            <DialogHeader className="text-left space-y-1">
-              <div className="flex items-center gap-2">
+        <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
+          <div className="p-7 space-y-4">
+            <DialogHeader className="text-left space-y-1.5">
+              <div className="flex items-center gap-2.5">
                 <div className="bg-destructive/10 p-2 rounded-lg text-destructive">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
-                <DialogTitle className="text-2xl font-bold tracking-tight text-destructive">Müşteriyi Sil?</DialogTitle>
+                <DialogTitle className="font-heading text-xl font-bold tracking-tight text-destructive">
+                  Müşteriyi Sil?
+                </DialogTitle>
               </div>
-              <DialogDescription className="font-medium text-muted-foreground">
-                Sistemden kalıcı olarak kaldırılacak.
-              </DialogDescription>
             </DialogHeader>
-            <p className="text-muted-foreground font-medium leading-relaxed">
-              <strong className="text-foreground">{customer.name}</strong> müşterisi silinecek. Bu işlem geri alınamaz.
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              <strong className="text-foreground">{customer.name}</strong> silinecek.
             </p>
-            
-            <DialogFooter className="gap-3 pt-4">
-              <Button 
-                type="button" 
-                variant="ghost" 
-                onClick={() => setIsDeleteOpen(false)}
-                className="px-6 font-bold"
-              >
-                İptal
-              </Button>
-              <LoadingButton 
-                variant="destructive" 
-                onClick={onDelete} 
-                loading={loading}
-                className="rounded-lg font-bold shadow-md px-8"
-              >
-                Evet, Sil
-              </LoadingButton>
-            </DialogFooter>
           </div>
+
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
+            <ActionButton
+              variant="ghost"
+              onClick={() => setIsDeleteOpen(false)}
+            >
+              İptal
+            </ActionButton>
+            <ActionButton
+              variant="danger"
+              onClick={onDelete}
+              loading={loading}
+            >
+              Evet, Sil
+            </ActionButton>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

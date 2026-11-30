@@ -1,184 +1,192 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
-import { Machine, Product, Production, Dispatch, Customer } from "@/types"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
+import { getRequestClient, hasSupabaseAuthCookie } from "@/lib/supabase/server"
+import { CACHE_TAGS, getProductionsHistory } from "@/lib/data/queries"
+import { normalizeCategoryName } from "@/lib/constants"
+import type {
+  Customer,
+  Dispatch,
+  Machine,
+  Product,
+  Production,
+  ProductionEntryType,
+} from "@/types"
 
-export async function getMachines() {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("machines")
-    .select("*")
-    .order("name")
+async function ensureCategoryExists(
+  supabase: Awaited<ReturnType<typeof getRequestClient>>,
+  categoryName: string | null | undefined
+) {
+  if (!categoryName) return
+  const { error } = await supabase
+    .from("categories")
+    .insert([{ name: categoryName, is_system: false }])
 
-  if (error) {
-    console.error("Error fetching machines:", error)
-    return []
+  if (error && error.code !== "23505") {
+    console.error("Error saving category:", error)
+    return
   }
-
-  return data as Machine[]
+  updateTag(CACHE_TAGS.CATEGORIES)
 }
 
-export async function getProducts() {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("products")
-    .select("*")
-    .order("name")
-
-  if (error) {
-    console.error("Error fetching products:", error)
-    return []
+async function getOptionalUserId() {
+  if (!(await hasSupabaseAuthCookie())) {
+    return undefined
   }
-
-  return data as Product[]
+  const supabase = await getRequestClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  return user?.id
 }
 
-export async function getProductions() {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("productions")
-    .select("*, products(sku, name), machines(name)")
-    .order("created_at", { ascending: false })
-
-  if (error) {
-    console.error("Error fetching productions:", error)
-    return []
-  }
-
-  return data as (Production & { products: { sku: string, name: string }, machines: { name: string } })[]
-}
-
-export async function getTodayProductions() {
-  const supabase = await createClient()
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const { data, error } = await supabase
-    .from("productions")
-    .select("*, products(sku, name), machines(name)")
-    .gte("created_at", today.toISOString())
-    .order("created_at", { ascending: false })
-
-  if (error) {
-    console.error("Error fetching today's productions:", error)
-    return []
-  }
-
-  return data as (Production & { products: { sku: string, name: string }, machines: { name: string } })[]
-}
-
-export async function getRecentProductions(limit = 5) {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("productions")
-    .select("*, products(sku, name), machines(name)")
-    .order("created_at", { ascending: false })
-    .limit(limit)
-
-  if (error) {
-    console.error("Error fetching recent productions:", error)
-    return []
-  }
-
-  return data as (Production & { products: { sku: string, name: string }, machines: { name: string } })[]
-}
-
-export async function getDashboardStats() {
-  const supabase = await createClient()
-  
-  // Get total production today
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  
-  const { data: todayProductions, error: prodError } = await supabase
-    .from("productions")
-    .select("quantity")
-    .gte("created_at", today.toISOString())
-
-  const totalToday = todayProductions?.reduce((sum, p) => sum + p.quantity, 0) || 0
-
-  // Get products with low stock (e.g., < 10)
-  const { count: lowStockCount, error: stockError } = await supabase
-    .from("products")
-    .select("*", { count: "exact", head: true })
-    .lt("stock_quantity", 10)
-
-  // Get total products count
-  const { count: totalProducts, error: countError } = await supabase
-    .from("products")
-    .select("*", { count: "exact", head: true })
-
-  return {
-    totalToday,
-    lowStockCount: lowStockCount || 0,
-    totalProducts: totalProducts || 0,
-  }
+export async function loadMoreProductions(offset: number, limit = 100) {
+  return getProductionsHistory(limit, offset)
 }
 
 export async function createMachine(name: string) {
-  const supabase = await createClient()
+  const supabase = await getRequestClient()
   const { data, error } = await supabase
     .from("machines")
     .insert([{ name }])
-    .select()
+    .select("id, name, created_at")
+    .single()
 
   if (error) {
     throw new Error(error.message)
   }
 
+  updateTag(CACHE_TAGS.MACHINES)
   revalidatePath("/dashboard/machines")
-  return data[0] as Machine
-}
-
-export async function createProduct(product: Omit<Product, "id" | "created_at" | "updated_at">) {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("products")
-    .insert([product])
-    .select()
-
-  if (error) {
-    throw new Error(error.message)
-  }
-
-  revalidatePath("/dashboard/inventory")
+  revalidatePath("/dashboard/production")
+  revalidatePath("/dashboard/history")
   revalidatePath("/dashboard")
-  return data[0] as Product
-}
-
-export async function deleteMachine(id: string) {
-  const supabase = await createClient()
-  const { error } = await supabase
-    .from("machines")
-    .delete()
-    .eq("id", id)
-
-  if (error) {
-    throw new Error(error.message)
-  }
-
-  revalidatePath("/dashboard/machines")
+  return data as Machine
 }
 
 export async function updateMachine(id: string, name: string) {
-  const supabase = await createClient()
+  const supabase = await getRequestClient()
   const { data, error } = await supabase
     .from("machines")
     .update({ name })
     .eq("id", id)
-    .select()
+    .select("id, name, created_at")
+    .single()
 
   if (error) {
     throw new Error(error.message)
   }
 
+  updateTag(CACHE_TAGS.MACHINES)
   revalidatePath("/dashboard/machines")
-  return data[0] as Machine
+  revalidatePath("/dashboard/production")
+  revalidatePath("/dashboard/history")
+  revalidatePath("/dashboard")
+  return data as Machine
+}
+
+export async function deleteMachine(id: string) {
+  const supabase = await getRequestClient()
+  const { error } = await supabase
+    .from("machines")
+    .delete()
+    .eq("id", id)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  updateTag(CACHE_TAGS.MACHINES)
+  revalidatePath("/dashboard/machines")
+  revalidatePath("/dashboard/production")
+  revalidatePath("/dashboard/history")
+  revalidatePath("/dashboard")
+}
+
+export async function createProduct(product: {
+  name: string
+  sku?: string
+  category?: string | null
+  stock_quantity: number
+}) {
+  const supabase = await getRequestClient()
+  const normalizedCategory = normalizeCategoryName(product.category)
+  const sku =
+    product.sku?.trim() ||
+    `PRD-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`
+
+  const { data, error } = await supabase
+    .from("products")
+    .insert([
+      {
+        name: product.name,
+        sku,
+        category: normalizedCategory,
+        stock_quantity: product.stock_quantity,
+      },
+    ])
+    .select("id, sku, name, category, stock_quantity, created_at, updated_at")
+    .single()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  await ensureCategoryExists(supabase, normalizedCategory)
+
+  updateTag(CACHE_TAGS.PRODUCTS)
+  updateTag(CACHE_TAGS.RECIPES)
+  revalidatePath("/dashboard/inventory")
+  revalidatePath("/dashboard/recipes")
+  revalidatePath("/dashboard/production")
+  revalidatePath("/dashboard/dispatch")
+  revalidatePath("/dashboard/history")
+  revalidatePath("/dashboard")
+  return data as Product
+}
+
+export async function updateProduct(
+  id: string,
+  updates: { name?: string; sku?: string; category?: string | null }
+) {
+  const supabase = await getRequestClient()
+  const normalizedCategory =
+    updates.category === undefined
+      ? undefined
+      : normalizeCategoryName(updates.category)
+
+  const { data, error } = await supabase
+    .from("products")
+    .update({
+      ...(updates.name !== undefined ? { name: updates.name } : {}),
+      ...(updates.sku !== undefined ? { sku: updates.sku } : {}),
+      ...(normalizedCategory !== undefined ? { category: normalizedCategory } : {}),
+    })
+    .eq("id", id)
+    .select("id, sku, name, category, stock_quantity, created_at, updated_at")
+    .single()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  if (normalizedCategory) {
+    await ensureCategoryExists(supabase, normalizedCategory)
+  }
+
+  updateTag(CACHE_TAGS.PRODUCTS)
+  updateTag(CACHE_TAGS.RECIPES)
+  revalidatePath("/dashboard/inventory")
+  revalidatePath("/dashboard/recipes")
+  revalidatePath("/dashboard/production")
+  revalidatePath("/dashboard/dispatch")
+  revalidatePath("/dashboard/history")
+  revalidatePath("/dashboard")
+  return data as Product
 }
 
 export async function deleteProduct(id: string) {
-  const supabase = await createClient()
+  const supabase = await getRequestClient()
   const { error } = await supabase
     .from("products")
     .delete()
@@ -188,74 +196,125 @@ export async function deleteProduct(id: string) {
     throw new Error(error.message)
   }
 
+  updateTag(CACHE_TAGS.PRODUCTS)
+  updateTag(CACHE_TAGS.RECIPES)
   revalidatePath("/dashboard/inventory")
+  revalidatePath("/dashboard/recipes")
+  revalidatePath("/dashboard/production")
+  revalidatePath("/dashboard/dispatch")
+  revalidatePath("/dashboard/history")
   revalidatePath("/dashboard")
-}
-
-export async function updateProduct(id: string, updates: Partial<Omit<Product, "id" | "created_at" | "updated_at">>) {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("products")
-    .update(updates)
-    .eq("id", id)
-    .select()
-
-  if (error) {
-    throw new Error(error.message)
-  }
-
-  revalidatePath("/dashboard/inventory")
-  revalidatePath("/dashboard")
-  return data[0] as Product
 }
 
 export async function createProduction(production: {
+  type?: ProductionEntryType
   product_id: string
-  machine_id: string
+  machine_id?: string | null
   quantity: number
   created_at?: string
 }) {
-  const supabase = await createClient()
-  
-  // Get current user for created_by
-  const { data: { user } } = await supabase.auth.getUser()
-  
+  const entryType: ProductionEntryType =
+    production.type === "stock_in" ? "stock_in" : "production"
+  const machineId = entryType === "production" ? production.machine_id?.trim() || null : null
+
+  if (entryType === "production" && !machineId) {
+    throw new Error("Üretim girişi için makine seçimi zorunludur.")
+  }
+
+  const [supabase, userId] = await Promise.all([
+    getRequestClient(),
+    getOptionalUserId(),
+  ])
+
   const { data, error } = await supabase
     .from("productions")
     .insert([
       {
+        type: entryType,
         product_id: production.product_id,
-        machine_id: production.machine_id,
+        machine_id: machineId,
         quantity: production.quantity,
-        created_by: user?.id,
-        ...(production.created_at ? { created_at: production.created_at } : {})
-      }
+        created_by: userId,
+        ...(production.created_at ? { created_at: production.created_at } : {}),
+      },
     ])
-    .select()
+    .select("id, type, product_id, machine_id, quantity, created_by, created_at")
+    .single()
 
   if (error) {
     throw new Error(error.message)
   }
 
+  updateTag(CACHE_TAGS.PRODUCTIONS)
+  updateTag(CACHE_TAGS.PRODUCTS)
+  updateTag(CACHE_TAGS.RECIPES)
   revalidatePath("/dashboard/production")
   revalidatePath("/dashboard/inventory")
+  revalidatePath("/dashboard/recipes")
+  revalidatePath("/dashboard/history")
   revalidatePath("/dashboard")
-  return data[0] as Production
+  return data as Production
 }
 
-export async function getDispatches() {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("dispatches")
-    .select("*, products(sku, name), customers(name, phone)")
-    .order("created_at", { ascending: false })
-
-  if (error) {
-    console.error("Error fetching dispatches:", error)
-    return []
+export async function updateProduction(
+  id: string,
+  updates: {
+    type: ProductionEntryType
+    product_id: string
+    machine_id?: string | null
+    quantity: number
+    created_at?: string
+  }
+) {
+  if (!id) {
+    throw new Error("Kayıt kimliği bulunamadı.")
+  }
+  if (!updates.product_id) {
+    throw new Error("Lütfen ürün seçin.")
   }
 
-  return data as (Dispatch & { products: { sku: string, name: string }, customers: { name: string, phone: string } })[]
+  const parsedQty = Math.floor(Number(updates.quantity))
+  if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+    throw new Error("Adet 0'dan büyük olmalıdır.")
+  }
+
+  const entryType: ProductionEntryType =
+    updates.type === "stock_in" ? "stock_in" : "production"
+  const machineId =
+    entryType === "production" ? updates.machine_id?.trim() || null : null
+
+  if (entryType === "production" && !machineId) {
+    throw new Error("Üretim girişi için makine seçimi zorunludur.")
+  }
+
+  const supabase = await getRequestClient()
+
+  const { data, error } = await supabase
+    .from("productions")
+    .update({
+      type: entryType,
+      product_id: updates.product_id,
+      machine_id: machineId,
+      quantity: parsedQty,
+      ...(updates.created_at ? { created_at: updates.created_at } : {}),
+    })
+    .eq("id", id)
+    .select("id, type, product_id, machine_id, quantity, created_by, created_at")
+    .single()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  updateTag(CACHE_TAGS.PRODUCTIONS)
+  updateTag(CACHE_TAGS.PRODUCTS)
+  updateTag(CACHE_TAGS.RECIPES)
+  revalidatePath("/dashboard/production")
+  revalidatePath("/dashboard/history")
+  revalidatePath("/dashboard/inventory")
+  revalidatePath("/dashboard/recipes")
+  revalidatePath("/dashboard")
+  return data as Production
 }
 
 export async function createDispatch(dispatch: {
@@ -264,11 +323,11 @@ export async function createDispatch(dispatch: {
   customer_id: string
   created_at?: string
 }) {
-  const supabase = await createClient()
-  
-  // Get current user for created_by
-  const { data: { user } } = await supabase.auth.getUser()
-  
+  const [supabase, userId] = await Promise.all([
+    getRequestClient(),
+    getOptionalUserId(),
+  ])
+
   const { data, error } = await supabase
     .from("dispatches")
     .insert([
@@ -276,70 +335,158 @@ export async function createDispatch(dispatch: {
         product_id: dispatch.product_id,
         quantity: dispatch.quantity,
         customer_id: dispatch.customer_id,
-        created_by: user?.id,
-        ...(dispatch.created_at ? { created_at: dispatch.created_at } : {})
-      }
+        created_by: userId,
+        ...(dispatch.created_at ? { created_at: dispatch.created_at } : {}),
+      },
     ])
-    .select()
+    .select("id, product_id, customer_id, quantity, created_by, created_at")
+    .single()
 
   if (error) {
     throw new Error(error.message)
   }
 
+  updateTag(CACHE_TAGS.DISPATCHES)
+  updateTag(CACHE_TAGS.PRODUCTS)
+  updateTag(CACHE_TAGS.RECIPES)
   revalidatePath("/dashboard/dispatch")
   revalidatePath("/dashboard/inventory")
+  revalidatePath("/dashboard/recipes")
   revalidatePath("/dashboard")
-  return data[0] as Dispatch
+  return data as Dispatch
 }
 
-export async function getCustomers() {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("customers")
-    .select("*")
-    .order("name")
-
-  if (error) {
-    console.error("Error fetching customers:", error)
-    return []
+export async function saveProductRecipe(
+  productId: string,
+  items: { material_id: string; quantity_per_unit: number }[]
+) {
+  if (!productId) {
+    throw new Error("Lütfen mamul ürünü seçin.")
+  }
+  if (!items || items.length === 0) {
+    throw new Error("Reçetede en az bir bileşen olmalıdır.")
   }
 
-  return data as Customer[]
+  const normalizedItems = items.map((item) => ({
+    product_id: productId,
+    material_id: item.material_id,
+    quantity_per_unit: Math.floor(Number(item.quantity_per_unit)),
+  }))
+
+  for (const item of normalizedItems) {
+    if (!item.material_id) {
+      throw new Error("Tüm bileşen satırları için hammadde seçilmelidir.")
+    }
+    if (item.material_id === productId) {
+      throw new Error("Bir ürün kendi reçetesinde bileşen olarak seçilemez.")
+    }
+    if (!Number.isFinite(item.quantity_per_unit) || item.quantity_per_unit <= 0) {
+      throw new Error("Bileşen tüketim miktarı en az 1 olmalıdır.")
+    }
+  }
+
+  const uniqueMaterials = new Set(normalizedItems.map((i) => i.material_id))
+  if (uniqueMaterials.size !== normalizedItems.length) {
+    throw new Error("Aynı hammadde bir reçeteye birden fazla kez eklenemez.")
+  }
+
+  const supabase = await getRequestClient()
+
+  const { error: upsertError } = await supabase
+    .from("product_recipes")
+    .upsert(normalizedItems, { onConflict: "product_id,material_id" })
+
+  if (upsertError) {
+    throw new Error(upsertError.message)
+  }
+
+  const { data: existingRows, error: fetchError } = await supabase
+    .from("product_recipes")
+    .select("id, material_id")
+    .eq("product_id", productId)
+
+  if (fetchError) {
+    throw new Error(fetchError.message)
+  }
+
+  const toDeleteIds = (existingRows ?? [])
+    .filter((row) => !uniqueMaterials.has(row.material_id))
+    .map((row) => row.id)
+
+  if (toDeleteIds.length > 0) {
+    const { error: deleteError } = await supabase
+      .from("product_recipes")
+      .delete()
+      .in("id", toDeleteIds)
+
+    if (deleteError) {
+      throw new Error(deleteError.message)
+    }
+  }
+
+  updateTag(CACHE_TAGS.RECIPES)
+  revalidatePath("/dashboard/recipes")
+  revalidatePath("/dashboard/production")
 }
 
-export async function createCustomer(customer: { name: string, phone: string }) {
-  const supabase = await createClient()
+export async function deleteProductRecipe(productId: string) {
+  const supabase = await getRequestClient()
+  const { error } = await supabase
+    .from("product_recipes")
+    .delete()
+    .eq("product_id", productId)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  updateTag(CACHE_TAGS.RECIPES)
+  revalidatePath("/dashboard/recipes")
+  revalidatePath("/dashboard/production")
+}
+
+export async function createCustomer(customer: { name: string; phone: string }) {
+  const supabase = await getRequestClient()
   const { data, error } = await supabase
     .from("customers")
     .insert([customer])
-    .select()
+    .select("id, name, phone, created_at")
+    .single()
 
   if (error) {
     throw new Error(error.message)
   }
 
+  updateTag(CACHE_TAGS.CUSTOMERS)
   revalidatePath("/dashboard/customers")
-  return data[0] as Customer
+  revalidatePath("/dashboard/dispatch")
+  return data as Customer
 }
 
-export async function updateCustomer(id: string, updates: { name?: string, phone?: string }) {
-  const supabase = await createClient()
+export async function updateCustomer(
+  id: string,
+  updates: { name?: string; phone?: string }
+) {
+  const supabase = await getRequestClient()
   const { data, error } = await supabase
     .from("customers")
     .update(updates)
     .eq("id", id)
-    .select()
+    .select("id, name, phone, created_at")
+    .single()
 
   if (error) {
     throw new Error(error.message)
   }
 
+  updateTag(CACHE_TAGS.CUSTOMERS)
   revalidatePath("/dashboard/customers")
-  return data[0] as Customer
+  revalidatePath("/dashboard/dispatch")
+  return data as Customer
 }
 
 export async function deleteCustomer(id: string) {
-  const supabase = await createClient()
+  const supabase = await getRequestClient()
   const { error } = await supabase
     .from("customers")
     .delete()
@@ -349,5 +496,7 @@ export async function deleteCustomer(id: string) {
     throw new Error(error.message)
   }
 
+  updateTag(CACHE_TAGS.CUSTOMERS)
   revalidatePath("/dashboard/customers")
+  revalidatePath("/dashboard/dispatch")
 }

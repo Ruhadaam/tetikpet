@@ -7,11 +7,11 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh bg-background bg-[radial-gradient(ellipse_75%_35%_at_55%_0%,oklch(0.67_0.155_228_/_0.07),transparent)]">
       <Navbar />
       <Sidebar />
-      <div className="flex flex-col min-h-screen pt-20 lg:pl-64">
-        <main className="flex-1 w-full max-w-[1400px] mx-auto py-8 px-4 sm:px-6 md:px-8 lg:px-10">
+      <div className="flex flex-col min-h-dvh pt-16 lg:pl-64">
+        <main className="flex-1 w-full max-w-[1380px] mx-auto py-7 px-4 sm:px-6 lg:px-9">
           {children}
         </main>
       </div>

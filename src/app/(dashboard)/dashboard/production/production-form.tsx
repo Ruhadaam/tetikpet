@@ -1,178 +1,219 @@
-"use client";
+"use client"
 
-import { useState } from "react";
-import { Product, Machine } from "@/types";
-import { useDataStore } from "@/stores/use-data-store";
-import { createProduction } from "@/actions/data.actions";
-import { GlassCard } from "@/components/shared/glass-card";
-import { LoadingButton } from "@/components/shared/loading-button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { toast } from "sonner";
+import { useMemo, useState } from "react"
+import type {
+  MachineOption,
+  ProductOption,
+  ProductRecipeItem,
+  ProductionEntryType,
+} from "@/types"
+import { createProduction } from "@/actions/data.actions"
+import { dispatchTableRefresh } from "@/hooks/use-table-query"
+import { isSystemCategory } from "@/lib/constants"
+import { GlassCard } from "@/components/shared/glass-card"
+import { ActionButton } from "@/components/custom/action-button"
+import { StatusBadge } from "@/components/custom/status-badge"
+import { SelectField } from "@/components/shared/select-field"
+import { Input } from "@/components/ui/input"
+import { toast } from "sonner"
 import {
   Factory,
   Box,
   Hash,
   Save,
-  Calendar as CalendarIcon
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn, formatNumber } from "@/lib/utils";
-import { Calendar } from "@/components/ui/calendar";
+  Calendar as CalendarIcon,
+  ArrowRight,
+  AlertTriangle,
+  Layers,
+  Lock,
+  PackagePlus,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { cn, formatNumber } from "@/lib/utils"
+import { Calendar } from "@/components/ui/calendar"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { format } from "date-fns";
-import { tr } from "date-fns/locale";
-
-interface SelectFieldProps {
-  label: string;
-  icon: React.ReactNode;
-  value: string;
-  onValueChange: (value: string) => void;
-  placeholder: string;
-  items: { id: string; name: string; sku?: string; stock?: number }[];
-}
-
-function SelectField({
-  label,
-  icon,
-  value,
-  onValueChange,
-  placeholder,
-  items,
-}: SelectFieldProps) {
-  return (
-    <div className="space-y-2 w-full">
-      <label className="text-[10px] font-black text-muted-foreground/50 px-0.5 flex items-center gap-2 uppercase tracking-[0.15em]">
-        {icon} {label}
-      </label>
-      <Select value={value} onValueChange={onValueChange}>
-        <SelectTrigger className="h-12 w-full bg-white border border-input rounded-md px-6 py-6 text-sm font-semibold transition-all hover:bg-muted/5 shadow-none focus:ring-1 focus:ring-primary/20">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent className="rounded-lg border border-input shadow-xl p-1 animate-in fade-in slide-in-from-top-1 duration-200 min-w-[var(--radix-select-trigger-width)]">
-          {items.map((item) => (
-            <SelectItem
-              key={item.id}
-              value={item.id}
-              textValue={item.name}
-              className="py-3 px-4 rounded-md focus:bg-primary/5 focus:text-primary cursor-pointer transition-colors"
-            >
-              <div className="flex flex-col gap-0.5">
-                <span className="font-bold text-sm">{item.name}</span>
-                {item.sku && (
-                  <div className="flex items-center gap-2 text-[10px] opacity-70 font-medium uppercase [[data-slot=select-value]_&]:hidden">
-                    <span>SKU: {item.sku}</span>
-                    <span>|</span>
-                    <span>Stok: {item.stock ? formatNumber(item.stock) : 0}</span>
-                  </div>
-                )}
-              </div>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
+} from "@/components/ui/popover"
+import { format } from "date-fns"
+import { tr } from "date-fns/locale"
 
 export function ProductionForm({
   products,
   machines,
+  recipes,
 }: {
-  products: Product[];
-  machines: Machine[];
+  products: ProductOption[]
+  machines: MachineOption[]
+  recipes: ProductRecipeItem[]
 }) {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false)
+  const [entryType, setEntryType] = useState<ProductionEntryType>("production")
   const [formData, setFormData] = useState({
     product_id: "",
     machine_id: "",
-    quantity: "" as string | number,
-  });
-  const [date, setDate] = useState<Date>(new Date());
+    quantity: "",
+  })
+  const [date, setDate] = useState<Date>(() => new Date())
 
-  const { fetchAll } = useDataStore();
+  const isProduction = entryType === "production"
+
+  const productItems = useMemo(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        stock: p.stock_quantity,
+      })),
+    [products]
+  )
+
+  const machineItems = useMemo(
+    () => machines.map((m) => ({ id: m.id, name: m.name })),
+    [machines]
+  )
+
+  const selectedProduct = useMemo(
+    () => products.find((p) => p.id === formData.product_id) ?? null,
+    [products, formData.product_id]
+  )
+
+  const parsedQuantity = Math.max(0, Math.floor(Number(formData.quantity) || 0))
+
+  const materialImpacts = useMemo(() => {
+    if (!isProduction || !formData.product_id) return []
+    return recipes
+      .filter((r) => r.product_id === formData.product_id)
+      .map((r) => {
+        const currentStock = r.material?.stock_quantity ?? 0
+        const required = r.quantity_per_unit * parsedQuantity
+        const remaining = currentStock - required
+        const isShortage = parsedQuantity > 0 && currentStock < required
+        return {
+          id: r.id,
+          name: r.material?.name ?? "Bilinmeyen Bileşen",
+          category: r.material?.category ?? null,
+          quantityPerUnit: r.quantity_per_unit,
+          currentStock,
+          required,
+          remaining,
+          isShortage,
+          missing: Math.max(0, required - currentStock),
+        }
+      })
+  }, [isProduction, recipes, formData.product_id, parsedQuantity])
+
+  const hasShortage = isProduction && materialImpacts.some((m) => m.isShortage)
 
   const isFormValid =
-    formData.product_id && formData.machine_id && Number(formData.quantity) > 0 && date;
+    formData.product_id !== "" &&
+    (!isProduction || formData.machine_id !== "") &&
+    parsedQuantity > 0 &&
+    Boolean(date) &&
+    !hasShortage
 
   async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!isFormValid) return;
+    e.preventDefault()
+    if (!isFormValid) return
 
-    setLoading(true);
+    setLoading(true)
     try {
-      const isToday = date.toDateString() === new Date().toDateString();
-      const payloadDate = isToday ? undefined : date.toISOString();
+      const isToday = date.toDateString() === new Date().toDateString()
+      const payloadDate = isToday ? undefined : date.toISOString()
 
       await createProduction({
+        type: entryType,
         product_id: formData.product_id,
-        machine_id: formData.machine_id,
-        quantity: Number(formData.quantity),
+        machine_id: isProduction ? formData.machine_id : null,
+        quantity: parsedQuantity,
         created_at: payloadDate,
-      });
-      await fetchAll();
-      toast.success("Kayıt başarılı.");
-      setFormData((prev) => ({ ...prev, quantity: "" }));
-      setDate(new Date());
-    } catch (error: any) {
-      toast.error(error.message || "Hata!");
+      })
+      toast.success(
+        isProduction ? "Üretim kaydı oluşturuldu." : "Stok girişi kaydedildi."
+      )
+      setFormData((prev) => ({ ...prev, quantity: "" }))
+      setDate(new Date())
+      dispatchTableRefresh()
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Hata!")
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
 
   return (
     <div className="max-w-5xl mx-auto">
-      <GlassCard className="border border-input shadow-sm rounded-lg overflow-visible bg-white/50 hover:bg-white/50 hover:shadow-sm">
-        <form onSubmit={onSubmit} className="p-6 space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-            {/* Left: Selects */}
-            <div className="space-y-6">
-              <SelectField
-                label="Ürün"
-                icon={<Box className="h-3.5 w-3.5" />}
-                value={formData.product_id}
-                onValueChange={(val) =>
-                  setFormData((p) => ({ ...p, product_id: val }))
-                }
-                placeholder="Üretilen ürünü seçin..."
-                items={products.map((p) => ({
-                  id: p.id,
-                  name: p.name,
-                  sku: p.sku,
-                  stock: p.stock_quantity,
-                }))}
-              />
-
-              <SelectField
-                label="Makine"
-                icon={<Factory className="h-3.5 w-3.5" />}
-                value={formData.machine_id}
-                onValueChange={(val) =>
-                  setFormData((p) => ({ ...p, machine_id: val }))
-                }
-                placeholder="Çalışılan makineyi seçin..."
-                items={machines.map((m) => ({ id: m.id, name: m.name }))}
-              />
+      <GlassCard
+        title={isProduction ? "Yeni Üretim Girişi" : "Yeni Stok Girişi"}
+        noPadding
+      >
+        <form onSubmit={onSubmit}>
+          <div className="p-6 sm:p-7 space-y-6">
+            <div className="inline-flex w-full sm:w-auto rounded-xl border border-border/80 bg-muted/40 p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => setEntryType("production")}
+                className={cn(
+                  "btn-motion flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer",
+                  isProduction
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Factory className="h-3.5 w-3.5" />
+                Üretim Girişi
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryType("stock_in")}
+                className={cn(
+                  "btn-motion flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer",
+                  !isProduction
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <PackagePlus className="h-3.5 w-3.5" />
+                Stok Girişi
+              </button>
             </div>
 
-            {/* Right: Quantity & Date */}
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-muted-foreground/50 px-0.5 flex items-center gap-2 uppercase tracking-[0.15em]">
-                  <Hash className="h-3.5 w-3.5" /> Adet
-                </label>
-                <div className="relative">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+              <div className="space-y-5">
+                <SelectField
+                  label="Ürün"
+                  icon={<Box className="h-3.5 w-3.5" />}
+                  value={formData.product_id}
+                  onValueChange={(val) =>
+                    setFormData((p) => ({ ...p, product_id: val }))
+                  }
+                  placeholder={
+                    isProduction ? "Üretilen ürünü seçin..." : "Stok eklenecek ürünü seçin..."
+                  }
+                  items={productItems}
+                />
+
+                {isProduction && (
+                  <SelectField
+                    label="Makine"
+                    icon={<Factory className="h-3.5 w-3.5" />}
+                    value={formData.machine_id}
+                    onValueChange={(val) =>
+                      setFormData((p) => ({ ...p, machine_id: val }))
+                    }
+                    placeholder="Çalışılan makineyi seçin..."
+                    items={machineItems}
+                  />
+                )}
+              </div>
+
+              <div className="space-y-5">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5 uppercase tracking-[0.08em]">
+                    <Hash className="h-3.5 w-3.5" /> Adet
+                  </label>
                   <Input
                     type="number"
                     placeholder="0"
@@ -180,57 +221,159 @@ export function ProductionForm({
                     onChange={(e) =>
                       setFormData((p) => ({ ...p, quantity: e.target.value }))
                     }
-                    className="h-12 bg-white border border-input focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg px-4 text-xl font-bold tabular-nums shadow-none"
+                    className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3.5 text-lg font-bold font-mono tabular-nums shadow-none"
                     required
                     min="1"
                   />
                 </div>
-              </div>
 
-              <div className="space-y-2 flex flex-col">
-                <label className="text-[10px] font-black text-muted-foreground/50 px-0.5 flex items-center gap-2 uppercase tracking-[0.15em] mb-1">
-                  <CalendarIcon className="h-3.5 w-3.5" /> Üretim Tarihi
-                </label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant={"outline"}
-                      className={cn(
-                        "h-12 w-full justify-start text-left font-semibold shadow-none border-input hover:bg-white hover:text-foreground",
-                        !date && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4 opacity-50" />
-                      {date ? format(date, "PPP", { locale: tr }) : <span>Tarih seçin</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={date}
-                      onSelect={(d) => d && setDate(d)}
-                      locale={tr}
-                    />
-                  </PopoverContent>
-                </Popover>
+                <div className="space-y-1.5 flex flex-col">
+                  <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5 uppercase tracking-[0.08em]">
+                    <CalendarIcon className="h-3.5 w-3.5" />{" "}
+                    {isProduction ? "Üretim Tarihi" : "Giriş Tarihi"}
+                  </label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={cn(
+                          "h-11 w-full justify-start text-left font-medium shadow-none border-input bg-background hover:border-primary/40 hover:bg-background hover:text-foreground",
+                          !date && "text-muted-foreground"
+                        )}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <span suppressHydrationWarning>
+                          {date ? format(date, "PPP", { locale: tr }) : "Tarih seçin"}
+                        </span>
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={date}
+                        onSelect={(d) => d && setDate(d)}
+                        locale={tr}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
               </div>
             </div>
+
+            {isProduction && selectedProduct && materialImpacts.length > 0 && (
+              <div
+                className={cn(
+                  "rounded-xl border p-4 space-y-3",
+                  hasShortage
+                    ? "border-destructive/30 bg-destructive/[0.04]"
+                    : "border-border/80 bg-muted/25"
+                )}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Layers className="h-3.5 w-3.5 text-primary" />
+                    Reçete Tüketimi
+                  </span>
+                  {hasShortage && (
+                    <StatusBadge
+                      variant="danger"
+                      icon={<AlertTriangle className="h-3 w-3" />}
+                    >
+                      Yetersiz Stok
+                    </StatusBadge>
+                  )}
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {materialImpacts.map((mat) => (
+                    <div
+                      key={mat.id}
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs",
+                        mat.isShortage
+                          ? "border-destructive/35 bg-destructive/10 text-destructive"
+                          : "border-border/70 bg-background text-foreground"
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate inline-flex items-center gap-1">
+                          {isSystemCategory(mat.category) && (
+                            <Lock className="h-3 w-3 text-primary shrink-0" />
+                          )}
+                          <span>{mat.name}</span>
+                        </p>
+                        <p className="text-[11px] opacity-75 font-mono">
+                          {mat.quantityPerUnit}× / birim
+                          {parsedQuantity > 0
+                            ? ` • Toplam -${formatNumber(mat.required)}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="text-right font-mono shrink-0">
+                        <span className="font-semibold tabular-nums">
+                          {formatNumber(mat.currentStock)}
+                        </span>
+                        {parsedQuantity > 0 && (
+                          <>
+                            <span className="mx-1 opacity-60">→</span>
+                            <strong
+                              className={cn(
+                                "tabular-nums",
+                                mat.isShortage
+                                  ? "text-destructive"
+                                  : "text-emerald-600 dark:text-emerald-400"
+                              )}
+                            >
+                              {formatNumber(mat.remaining)}
+                            </strong>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="pt-4 flex justify-end">
-            <LoadingButton
+          <div className="border-t border-border/70 bg-muted/35 px-6 sm:px-7 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="text-xs">
+              {selectedProduct ? (
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.08] px-3 py-1.5 text-emerald-800 dark:text-emerald-300 font-medium">
+                  <span>
+                    {isProduction ? "Mamul Stok:" : "Mevcut Stok:"}{" "}
+                    <strong className="font-mono tabular-nums">
+                      {formatNumber(selectedProduct.stock_quantity)}
+                    </strong>
+                  </span>
+                  {parsedQuantity > 0 && (
+                    <>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                      <span>
+                        Kayıt Sonrası:{" "}
+                        <strong className="font-mono tabular-nums">
+                          {formatNumber(selectedProduct.stock_quantity + parsedQuantity)} Adet
+                        </strong>
+                      </span>
+                    </>
+                  )}
+                </div>
+              ) : null}
+            </div>
+
+            <ActionButton
               type="submit"
-              variant="premium"
               size="lg"
+              icon={<Save className="h-4 w-4" />}
               loading={loading}
               disabled={!isFormValid}
-              className="px-10 h-12 rounded-lg shadow-md font-bold text-base tracking-wide bg-primary hover:brightness-110 text-white"
             >
-              <Save className="mr-2 h-5 w-5" /> ÜRETİM KAYDINI TAMAMLA
-            </LoadingButton>
+              {isProduction ? "Üretim Kaydını Tamamla" : "Stok Girişini Tamamla"}
+            </ActionButton>
           </div>
         </form>
       </GlassCard>
     </div>
-  );
+  )
 }

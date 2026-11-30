@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils"
 interface PageHeaderProps {
   title: string
   description?: string
+  eyebrow?: string
   children?: React.ReactNode
   className?: string
 }
@@ -10,26 +11,34 @@ interface PageHeaderProps {
 export function PageHeader({
   title,
   description,
+  eyebrow,
   children,
   className,
 }: PageHeaderProps) {
   return (
-    <div className={cn("flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-8", className)}>
+    <div
+      className={cn(
+        "flex flex-col gap-4 md:flex-row md:items-end md:justify-between mb-7 pb-5 border-b border-border/70",
+        className
+      )}
+    >
       <div className="space-y-1.5">
-        <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent sm:text-5xl">
+        {eyebrow && (
+          <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary/80">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-cyan)]" />
+            <span>{eyebrow}</span>
+          </div>
+        )}
+        <h1 className="font-heading text-2xl sm:text-[30px] font-bold tracking-[-0.028em] leading-[1.15] text-foreground">
           {title}
         </h1>
         {description && (
-          <p className="text-muted-foreground text-lg font-medium leading-relaxed max-w-2xl">
+          <p className="text-muted-foreground text-sm sm:text-[15px] leading-relaxed max-w-2xl">
             {description}
           </p>
         )}
       </div>
-      {children && (
-        <div className="flex items-center gap-3">
-          {children}
-        </div>
-      )}
+      {children && <div className="flex items-center gap-3 shrink-0">{children}</div>}
     </div>
   )
 }

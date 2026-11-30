@@ -1,87 +1,271 @@
 "use client"
 
-import { useDataStore } from "@/stores/use-data-store"
-import { GlassCard } from "@/components/shared/glass-card"
+import { useMemo, useState } from "react"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Clock, Calendar, Activity } from "lucide-react"
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableEmpty,
+  DataTableHead,
+  DataTableHeadCell,
+  DataTablePagination,
+  DataTableRow,
+  DataTableSortableHeadCell,
+} from "@/components/custom/data-table"
+import { SearchInput } from "@/components/custom/search-input"
+import { StatusBadge } from "@/components/custom/status-badge"
+import {
+  SearchableSelect,
+  type SearchableSelectOption,
+} from "@/components/custom/searchable-select"
+import { useTableQuery } from "@/hooks/use-table-query"
+import { EditProductionDialog } from "../production/edit-production-dialog"
+import {
+  Activity,
+  Calendar,
+  Clock,
+  Factory,
+  Layers,
+  PackagePlus,
+  Pencil,
+} from "lucide-react"
+import { formatDateTR, formatNumber, formatTimeTR } from "@/lib/utils"
+import type {
+  MachineOption,
+  PaginatedResponse,
+  ProductOption,
+  ProductionWithRelations,
+} from "@/types"
 
-export function HistoryClient() {
-  const { productions, products, machines } = useDataStore()
+const TYPE_OPTIONS: SearchableSelectOption[] = [
+  { value: "ALL", label: "Tüm Türler" },
+  { value: "production", label: "Üretim" },
+  { value: "stock_in", label: "Stok Girişi" },
+]
+
+export function HistoryClient({
+  initialData,
+  products,
+  machines,
+}: {
+  initialData: PaginatedResponse<ProductionWithRelations>
+  products: ProductOption[]
+  machines: MachineOption[]
+}) {
+  const [editingEntry, setEditingEntry] =
+    useState<ProductionWithRelations | null>(null)
+
+  const {
+    items,
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+    loading,
+    search,
+    setSearch,
+    filters,
+    setFilter,
+    sortBy,
+    sortDir,
+    toggleSort,
+    setPage,
+    setPageSize,
+    refetch,
+    hasActiveFilters,
+  } = useTableQuery({
+    endpoint: "/api/history",
+    initialData,
+    initialFilters: { type: "ALL", machineId: "ALL" },
+    defaultSortBy: "created_at",
+    defaultSortDir: "desc",
+  })
+
+  const machineOptions = useMemo<SearchableSelectOption[]>(
+    () => [
+      { value: "ALL", label: "Tüm Makineler" },
+      ...machines.map((m) => ({ value: m.id, label: m.name })),
+    ],
+    [machines]
+  )
 
   return (
-    <GlassCard noPadding className="mt-8">
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent border-b">
-            <TableHead className="py-5 px-6 font-bold text-xs uppercase tracking-wider">Tarih & Saat</TableHead>
-            <TableHead className="py-5 font-bold text-xs uppercase tracking-wider">Üretilen Ürün</TableHead>
-            <TableHead className="py-5 font-bold text-xs uppercase tracking-wider">Makine</TableHead>
-            <TableHead className="py-5 text-center font-bold text-xs uppercase tracking-wider">Miktar</TableHead>
-            <TableHead className="py-5 text-right px-6 font-bold text-xs uppercase tracking-wider">Durum</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {productions.length > 0 ? (
-            productions.map((p) => (
-              <TableRow key={p.id} className="group hover:bg-muted/30 transition-colors border-b last:border-0">
-                <TableCell className="py-5 px-6">
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-2 font-bold text-foreground">
-                      <Calendar className="h-3 w-3 text-muted-foreground" />
-                      {new Date(p.created_at).toLocaleDateString("tr-TR")}
+    <>
+      <DataTable
+        title="Üretim Hareketleri"
+        loading={loading}
+        badge={
+          <StatusBadge variant="cobalt" mono>
+            {formatNumber(totalCount)} kayıt
+          </StatusBadge>
+        }
+        toolbar={
+          <>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Ürün veya makine ara..."
+              className="sm:w-56"
+            />
+
+            <div className="w-full sm:w-40">
+              <SearchableSelect
+                size="toolbar"
+                value={filters.type}
+                onValueChange={(val) => setFilter("type", val)}
+                options={TYPE_OPTIONS}
+                placeholder="Tüm Türler"
+                searchPlaceholder="Tür ara..."
+                leadingIcon={<Layers className="h-4 w-4" />}
+              />
+            </div>
+
+            <div className="w-full sm:w-48">
+              <SearchableSelect
+                size="toolbar"
+                value={filters.machineId}
+                onValueChange={(val) => setFilter("machineId", val)}
+                options={machineOptions}
+                placeholder="Tüm Makineler"
+                searchPlaceholder="Makine ara..."
+                leadingIcon={<Factory className="h-4 w-4" />}
+              />
+            </div>
+          </>
+        }
+        footer={
+          <DataTablePagination
+            page={page}
+            pageSize={pageSize}
+            totalCount={totalCount}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            loading={loading}
+          />
+        }
+      >
+        <DataTableHead>
+          <DataTableSortableHeadCell
+            sortKey="created_at"
+            currentSortBy={sortBy}
+            currentSortDir={sortDir}
+            onSort={toggleSort}
+          >
+            Tarih & Saat
+          </DataTableSortableHeadCell>
+          <DataTableSortableHeadCell
+            sortKey="type"
+            currentSortBy={sortBy}
+            currentSortDir={sortDir}
+            onSort={toggleSort}
+          >
+            Tür
+          </DataTableSortableHeadCell>
+          <DataTableHeadCell>Üretilen Ürün</DataTableHeadCell>
+          <DataTableHeadCell>Kaynak / Makine</DataTableHeadCell>
+          <DataTableSortableHeadCell
+            sortKey="quantity"
+            currentSortBy={sortBy}
+            currentSortDir={sortDir}
+            onSort={toggleSort}
+            align="center"
+          >
+            Miktar
+          </DataTableSortableHeadCell>
+          <DataTableHeadCell align="right">Durum</DataTableHeadCell>
+          <DataTableHeadCell align="right">İşlemler</DataTableHeadCell>
+        </DataTableHead>
+        <DataTableBody>
+          {items.length > 0 ? (
+            items.map((p) => {
+              const isStockIn = p.type === "stock_in"
+              return (
+                <DataTableRow key={p.id}>
+                  <DataTableCell>
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-1.5 font-medium text-xs text-foreground">
+                        <Calendar className="h-3 w-3 text-muted-foreground" />
+                        <span className="font-mono">{formatDateTR(p.created_at)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1 font-mono">
+                        <Clock className="h-3 w-3" />
+                        {formatTimeTR(p.created_at)}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1 font-medium">
-                      <Clock className="h-3 w-3" />
-                      {new Date(p.created_at).toLocaleTimeString("tr-TR", { hour: '2-digit', minute: '2-digit' })}
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell className="py-5">
-                  <div className="flex flex-col">
-                    <span className="font-bold text-base">
-                      {products.find(prod => prod.id === p.product_id)?.name || "Bilinmeyen Ürün"}
+                  </DataTableCell>
+                  <DataTableCell>
+                    <StatusBadge
+                      variant={isStockIn ? "emerald" : "cobalt"}
+                      icon={
+                        isStockIn ? (
+                          <PackagePlus className="h-3 w-3" />
+                        ) : (
+                          <Factory className="h-3 w-3" />
+                        )
+                      }
+                    >
+                      {isStockIn ? "Stok Girişi" : "Üretim"}
+                    </StatusBadge>
+                  </DataTableCell>
+                  <DataTableCell>
+                    <span className="font-semibold text-sm text-foreground">
+                      {p.products?.name || "Bilinmeyen Ürün"}
                     </span>
-                    <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest mt-0.5">
-                      SKU: {products.find(prod => prod.id === p.product_id)?.sku || "---"}
+                  </DataTableCell>
+                  <DataTableCell>
+                    <span className="text-sm font-medium text-muted-foreground">
+                      {isStockIn ? "Dış Alım" : p.machines?.name || "Bilinmeyen Makine"}
                     </span>
-                  </div>
-                </TableCell>
-                <TableCell className="py-5">
-                  <span className="font-semibold text-muted-foreground">
-                    {machines.find(m => m.id === p.machine_id)?.name || "Bilinmeyen Makine"}
-                  </span>
-                </TableCell>
-                <TableCell className="py-5 text-center">
-                  <span className="text-xl font-black text-primary tabular-nums">
-                    {p.quantity.toLocaleString()}
-                  </span>
-                </TableCell>
-                <TableCell className="py-5 text-right px-6">
-                  <div className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-600 border border-emerald-500/20">
-                    Tamamlandı
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))
+                  </DataTableCell>
+                  <DataTableCell align="center">
+                    <StatusBadge variant={isStockIn ? "emerald" : "cobalt"} mono>
+                      +{formatNumber(p.quantity)}
+                    </StatusBadge>
+                  </DataTableCell>
+                  <DataTableCell align="right">
+                    <StatusBadge variant="emerald" dot>
+                      Tamamlandı
+                    </StatusBadge>
+                  </DataTableCell>
+                  <DataTableCell align="right">
+                    <button
+                      type="button"
+                      onClick={() => setEditingEntry(p)}
+                      aria-label="Düzenle"
+                      title="Düzenle"
+                      className="btn-motion inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  </DataTableCell>
+                </DataTableRow>
+              )
+            })
           ) : (
-            <TableRow>
-              <TableCell colSpan={5} className="h-60 text-center text-muted-foreground italic">
-                <div className="flex flex-col items-center gap-2 opacity-50">
-                  <Activity className="h-10 w-10 mb-2" />
-                  <p>Henüz herhangi bir üretim kaydı bulunmuyor.</p>
-                </div>
-              </TableCell>
-            </TableRow>
+            <DataTableEmpty
+              colSpan={7}
+              icon={<Activity className="h-5 w-5" />}
+              title={
+                hasActiveFilters
+                  ? "Eşleşen kayıt bulunamadı"
+                  : "Henüz üretim kaydı bulunmuyor"
+              }
+            />
           )}
-        </TableBody>
-      </Table>
-    </GlassCard>
+        </DataTableBody>
+      </DataTable>
+
+      <EditProductionDialog
+        entry={editingEntry}
+        products={products}
+        machines={machines}
+        open={Boolean(editingEntry)}
+        onOpenChange={(next) => {
+          if (!next) setEditingEntry(null)
+        }}
+        onSuccess={() => void refetch()}
+      />
+    </>
   )
 }
