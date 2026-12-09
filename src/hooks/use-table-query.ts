@@ -45,7 +45,7 @@ export function useTableQuery<
   const [filters, setFilters] = useState<TFilters>(initialFilters)
   const [loading, setLoading] = useState<boolean>(false)
 
-  const initialFiltersRef = useRef(initialFilters)
+  const [defaultFilters] = useState<TFilters>(initialFilters)
   const prevSearchRef = useRef("")
   const hasMountedRef = useRef(false)
   const lastInitialDataRef = useRef(initialData)
@@ -151,9 +151,9 @@ export function useTableQuery<
     prevSearchRef.current = ""
     setSearchState("")
     setDebouncedSearch("")
-    setFilters(initialFiltersRef.current)
+    setFilters(defaultFilters)
     setPageState(1)
-  }, [])
+  }, [defaultFilters])
 
   const toggleSort = useCallback(
     (key: string) => {
@@ -180,9 +180,9 @@ export function useTableQuery<
   const hasActiveFilters = useMemo(() => {
     if (search.trim() !== "") return true
     return Object.entries(filters).some(
-      ([k, v]) => v !== initialFiltersRef.current[k]
+      ([k, v]) => v !== defaultFilters[k]
     )
-  }, [search, filters])
+  }, [search, filters, defaultFilters])
 
   return {
     items: data.items,

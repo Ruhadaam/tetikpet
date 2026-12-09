@@ -484,14 +484,14 @@ async function resolveProductionSearchIds(
   }
 }
 
-function applyProductionFilters<
-  T extends {
-    gte: (col: string, val: string) => T
-    eq: (col: string, val: string) => T
-    in: (col: string, vals: string[]) => T
-    or: (filters: string) => T
-  },
->(
+type ProductionFilterBuilder = {
+  gte: (col: string, val: string) => ProductionFilterBuilder
+  eq: (col: string, val: string) => ProductionFilterBuilder
+  in: (col: string, vals: string[]) => ProductionFilterBuilder
+  or: (filters: string) => ProductionFilterBuilder
+}
+
+function applyProductionFilters<T extends object>(
   q: T,
   opts: {
     todayStart: string | null
@@ -502,7 +502,7 @@ function applyProductionFilters<
     searchMachineIds: string[]
   }
 ): T {
-  let next = q
+  let next = q as unknown as ProductionFilterBuilder
   if (opts.todayStart) {
     next = next.gte("created_at", opts.todayStart)
   }
@@ -528,7 +528,7 @@ function applyProductionFilters<
       next = next.or(clauses.join(","))
     }
   }
-  return next
+  return next as unknown as T
 }
 
 function mapRawProductionRows(
@@ -595,15 +595,20 @@ async function queryProductionsInternal<M = undefined>(
       .range(from, to)
   }
 
-  const pagePromise = runPageQuery(page)
-  const sumPromise = todayOnly
-    ? applyProductionFilters(
-        supabase.from("productions").select("quantity"),
-        filterOpts
-      )
-    : Promise.resolve({ data: null, error: null })
+  const runSumQuery = async (): Promise<{
+    data: { quantity: number | null }[] | null
+    error: unknown
+  }> => {
+    if (!todayOnly) return { data: null, error: null }
+    const base = supabase.from("productions").select("quantity")
+    const { data, error } = await applyProductionFilters(base, filterOpts)
+    return {
+      data: (data as { quantity: number | null }[] | null) ?? null,
+      error,
+    }
+  }
 
-  const [pageRes, sumRes] = await Promise.all([pagePromise, sumPromise])
+  const [pageRes, sumRes] = await Promise.all([runPageQuery(page), runSumQuery()])
 
   if (pageRes.error) {
     console.error("queryProductionsInternal error:", pageRes.error)
