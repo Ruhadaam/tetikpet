@@ -93,25 +93,49 @@ export interface ProductionWithRelations {
   machines: { name: string } | null;
 }
 
-export interface Dispatch {
+export interface DispatchItem {
   id: string;
+  slip_id: string | null;
   product_id: string;
   customer_id: string;
+  package_count: number;
+  units_per_package: number;
   quantity: number;
+  sort_order: number;
   created_by: string | null;
   created_at: string;
   products?: { sku: string; name: string } | null;
+}
+
+export interface DispatchItemWithProduct {
+  id: string;
+  slip_id: string | null;
+  product_id: string;
+  package_count: number;
+  units_per_package: number;
+  quantity: number;
+  sort_order: number;
+  created_at: string;
+  products: { sku: string; name: string } | null;
+}
+
+export interface Dispatch {
+  id: string;
+  customer_id: string;
+  created_by: string | null;
+  created_at: string;
   customers?: { name: string; phone: string | null } | null;
+  dispatches?: DispatchItem[];
 }
 
 export interface DispatchWithRelations {
   id: string;
-  product_id: string;
   customer_id: string;
-  quantity: number;
   created_at: string;
-  products: { sku: string; name: string } | null;
   customers: { name: string; phone: string | null } | null;
+  items: DispatchItemWithProduct[];
+  total_packages: number;
+  total_quantity: number;
 }
 
 export interface Customer {

@@ -2,6 +2,7 @@ import { getRequestClient } from "@/lib/supabase/server"
 import { getTurkeyStartOfDayISO } from "@/lib/utils"
 import type {
   Customer,
+  DispatchItemWithProduct,
   DispatchWithRelations,
   GroupedRecipe,
   Machine,
@@ -766,16 +767,26 @@ export async function queryTodayProductionsReport(
 /* 7. RECENT DISPATCHES                                                       */
 /* -------------------------------------------------------------------------- */
 
-const DISPATCHES_SORT_ALLOWLIST = new Set(["created_at", "quantity"])
+const DISPATCHES_SORT_ALLOWLIST = new Set(["created_at"])
+
+type RawDispatchItemRow = {
+  id: string
+  slip_id: string | null
+  product_id: string
+  package_count: number
+  units_per_package: number
+  quantity: number
+  sort_order: number
+  created_at: string
+  products: { sku: string; name: string } | { sku: string; name: string }[] | null
+}
 
 type RawDispatchRow = {
   id: string
-  product_id: string
   customer_id: string
-  quantity: number
   created_at: string
-  products: { sku: string; name: string } | { sku: string; name: string }[] | null
   customers: { name: string; phone: string | null } | { name: string; phone: string | null }[] | null
+  dispatches: RawDispatchItemRow[] | null
 }
 
 export async function queryRecentDispatchesTable(
@@ -790,17 +801,50 @@ export async function queryRecentDispatchesTable(
 
   const supabase = await getRequestClient()
 
-  let searchProductIds: string[] = []
+  let searchSlipIds: string[] = []
   let searchCustomerIds: string[] = []
   if (search) {
-    const [prodRes, custRes] = await Promise.all([
+    const rawSlipSearch = search.replace(/^#/, "").trim()
+    const slipCodeQuery =
+      rawSlipSearch.length > 8 && /^[0-9a-f-]+$/i.test(rawSlipSearch)
+        ? rawSlipSearch.replace(/-/g, "").slice(0, 8)
+        : rawSlipSearch
+
+    const [prodRes, custRes, slipCodeRes] = await Promise.all([
       supabase.from("products").select("id").ilike("name", `%${search}%`).limit(200),
       supabase.from("customers").select("id").ilike("name", `%${search}%`).limit(200),
+      slipCodeQuery
+        ? supabase
+            .from("dispatch_slips")
+            .select("id")
+            .ilike("slip_code", `%${slipCodeQuery}%`)
+            .limit(200)
+        : Promise.resolve({ data: [] as { id: string }[] }),
     ])
-    searchProductIds = (prodRes.data ?? []).map((r) => r.id)
+    const searchProductIds = (prodRes.data ?? []).map((r) => r.id)
     searchCustomerIds = (custRes.data ?? []).map((r) => r.id)
 
-    if (searchProductIds.length === 0 && searchCustomerIds.length === 0) {
+    const matchedSlipIds = new Set<string>(
+      (slipCodeRes.data ?? []).map((r) => r.id)
+    )
+
+    if (searchProductIds.length > 0) {
+      const { data: slipMatchRows } = await supabase
+        .from("dispatches")
+        .select("slip_id")
+        .in("product_id", searchProductIds)
+        .not("slip_id", "is", null)
+        .limit(500)
+      for (const row of slipMatchRows ?? []) {
+        if (row.slip_id) {
+          matchedSlipIds.add(row.slip_id)
+        }
+      }
+    }
+
+    searchSlipIds = Array.from(matchedSlipIds)
+
+    if (searchSlipIds.length === 0 && searchCustomerIds.length === 0) {
       const todayRes = await supabase
         .from("dispatches")
         .select("quantity")
@@ -823,19 +867,14 @@ export async function queryRecentDispatchesTable(
       next = next.eq("customer_id", customerId)
     }
     if (search) {
-      const clauses: string[] = []
-      if (searchProductIds.length > 0) {
-        clauses.push(`product_id.in.(${searchProductIds.join(",")})`)
-      }
-      if (searchCustomerIds.length > 0) {
-        clauses.push(`customer_id.in.(${searchCustomerIds.join(",")})`)
-      }
-      if (clauses.length === 1 && searchProductIds.length > 0) {
-        next = next.in("product_id", searchProductIds)
-      } else if (clauses.length === 1 && searchCustomerIds.length > 0) {
+      if (searchSlipIds.length > 0 && searchCustomerIds.length > 0) {
+        next = next.or(
+          `id.in.(${searchSlipIds.join(",")}),customer_id.in.(${searchCustomerIds.join(",")})`
+        )
+      } else if (searchSlipIds.length > 0) {
+        next = next.in("id", searchSlipIds)
+      } else if (searchCustomerIds.length > 0) {
         next = next.in("customer_id", searchCustomerIds)
-      } else if (clauses.length === 2) {
-        next = next.or(clauses.join(","))
       }
     }
     return next
@@ -845,9 +884,9 @@ export async function queryRecentDispatchesTable(
     const from = (targetPage - 1) * pageSize
     const to = from + pageSize - 1
     const base = supabase
-      .from("dispatches")
+      .from("dispatch_slips")
       .select(
-        "id, product_id, customer_id, quantity, created_at, products(sku, name), customers(name, phone)",
+        "id, customer_id, created_at, customers(name, phone), dispatches(id, slip_id, product_id, package_count, units_per_package, quantity, sort_order, created_at, products(sku, name))",
         { count: "exact" }
       )
     return applyFilters(base)
@@ -873,15 +912,38 @@ export async function queryRecentDispatchesTable(
   const totalPages = computeTotalPages(totalCount, pageSize)
 
   const mapRows = (rows: RawDispatchRow[] | null): DispatchWithRelations[] =>
-    (rows ?? []).map((row) => ({
-      id: row.id,
-      product_id: row.product_id,
-      customer_id: row.customer_id,
-      quantity: row.quantity,
-      created_at: row.created_at,
-      products: normalizeRelation(row.products),
-      customers: normalizeRelation(row.customers),
-    }))
+    (rows ?? []).map((row) => {
+      const items: DispatchItemWithProduct[] = (row.dispatches ?? [])
+        .map((item) => ({
+          id: item.id,
+          slip_id: item.slip_id,
+          product_id: item.product_id,
+          package_count: item.package_count,
+          units_per_package: item.units_per_package,
+          quantity: item.quantity,
+          sort_order: item.sort_order,
+          created_at: item.created_at,
+          products: normalizeRelation(item.products),
+        }))
+        .sort((a, b) => a.sort_order - b.sort_order)
+
+      let total_packages = 0
+      let total_quantity = 0
+      for (const item of items) {
+        total_packages += item.package_count
+        total_quantity += item.quantity
+      }
+
+      return {
+        id: row.id,
+        customer_id: row.customer_id,
+        created_at: row.created_at,
+        customers: normalizeRelation(row.customers),
+        items,
+        total_packages,
+        total_quantity,
+      }
+    })
 
   if (totalPages > 0 && page > totalPages) {
     const clampedRes = await runPageQuery(totalPages)

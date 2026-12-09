@@ -10,6 +10,7 @@ import type {
   Customer,
   CustomerOption,
   DashboardData,
+  DispatchItemWithProduct,
   DispatchWithRelations,
   Machine,
   MachineOption,
@@ -50,14 +51,24 @@ type RawProductionRow = {
   machines: { name: string } | { name: string }[] | null
 }
 
-type RawDispatchRow = {
+type RawDispatchItemRow = {
   id: string
+  slip_id: string | null
   product_id: string
-  customer_id: string
+  package_count: number
+  units_per_package: number
   quantity: number
+  sort_order: number
   created_at: string
   products: { sku: string; name: string } | { sku: string; name: string }[] | null
+}
+
+type RawDispatchRow = {
+  id: string
+  customer_id: string
+  created_at: string
   customers: { name: string; phone: string | null } | { name: string; phone: string | null }[] | null
+  dispatches: RawDispatchItemRow[] | null
 }
 
 function mapProductionRows(rows: RawProductionRow[] | null): ProductionWithRelations[] {
@@ -76,15 +87,38 @@ function mapProductionRows(rows: RawProductionRow[] | null): ProductionWithRelat
 
 function mapDispatchRows(rows: RawDispatchRow[] | null): DispatchWithRelations[] {
   if (!rows) return []
-  return rows.map((row) => ({
-    id: row.id,
-    product_id: row.product_id,
-    customer_id: row.customer_id,
-    quantity: row.quantity,
-    created_at: row.created_at,
-    products: normalizeRelation(row.products),
-    customers: normalizeRelation(row.customers),
-  }))
+  return rows.map((row) => {
+    const items: DispatchItemWithProduct[] = (row.dispatches ?? [])
+      .map((item) => ({
+        id: item.id,
+        slip_id: item.slip_id,
+        product_id: item.product_id,
+        package_count: item.package_count,
+        units_per_package: item.units_per_package,
+        quantity: item.quantity,
+        sort_order: item.sort_order,
+        created_at: item.created_at,
+        products: normalizeRelation(item.products),
+      }))
+      .sort((a, b) => a.sort_order - b.sort_order)
+
+    let total_packages = 0
+    let total_quantity = 0
+    for (const item of items) {
+      total_packages += item.package_count
+      total_quantity += item.quantity
+    }
+
+    return {
+      id: row.id,
+      customer_id: row.customer_id,
+      created_at: row.created_at,
+      customers: normalizeRelation(row.customers),
+      items,
+      total_packages,
+      total_quantity,
+    }
+  })
 }
 
 /**
@@ -399,9 +433,9 @@ export async function getRecentDispatches(
     async (supabase) => {
       const [recentRes, todayQtyRes] = await Promise.all([
         supabase
-          .from("dispatches")
+          .from("dispatch_slips")
           .select(
-            "id, product_id, customer_id, quantity, created_at, products(sku, name), customers(name, phone)"
+            "id, customer_id, created_at, customers(name, phone), dispatches(id, slip_id, product_id, package_count, units_per_package, quantity, sort_order, created_at, products(sku, name))"
           )
           .order("created_at", { ascending: false })
           .limit(limit),
@@ -424,4 +458,29 @@ export async function getRecentDispatches(
       }
     }
   )
+}
+
+export async function getDispatchById(
+  id: string
+): Promise<DispatchWithRelations | null> {
+  const slipId = id?.trim()
+  if (!slipId) return null
+
+  const supabase = await getRequestClient()
+  const { data, error } = await supabase
+    .from("dispatch_slips")
+    .select(
+      "id, customer_id, created_at, customers(name, phone), dispatches(id, slip_id, product_id, package_count, units_per_package, quantity, sort_order, created_at, products(sku, name))"
+    )
+    .eq("id", slipId)
+    .maybeSingle()
+
+  if (error || !data) {
+    if (error) {
+      console.error("Error fetching dispatch by id:", error)
+    }
+    return null
+  }
+
+  return mapDispatchRows([data as RawDispatchRow])[0] ?? null
 }
