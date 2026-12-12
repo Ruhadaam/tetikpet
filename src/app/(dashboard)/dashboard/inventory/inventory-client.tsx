@@ -10,6 +10,7 @@ import {
   DataTableEmpty,
   DataTableHead,
   DataTableHeadCell,
+  DataTableMobileEmpty,
   DataTablePagination,
   DataTableRow,
   DataTableSortableHeadCell,
@@ -99,28 +100,30 @@ export function InventoryClient({
             className="sm:w-60"
           />
 
-          <div className="w-full sm:w-48">
-            <SearchableSelect
-              size="toolbar"
-              value={filters.category}
-              onValueChange={(val) => setFilter("category", val)}
-              options={categoryOptions}
-              placeholder="Tüm Kategoriler"
-              searchPlaceholder="Kategori ara..."
-              leadingIcon={<Tag className="h-4 w-4" />}
-            />
-          </div>
+          <div className="grid grid-cols-2 sm:contents gap-2">
+            <div className="w-full sm:w-48">
+              <SearchableSelect
+                size="toolbar"
+                value={filters.category}
+                onValueChange={(val) => setFilter("category", val)}
+                options={categoryOptions}
+                placeholder="Tüm Kategoriler"
+                searchPlaceholder="Kategori ara..."
+                leadingIcon={<Tag className="h-4 w-4" />}
+              />
+            </div>
 
-          <div className="w-full sm:w-44">
-            <SearchableSelect
-              size="toolbar"
-              value={filters.stockStatus}
-              onValueChange={(val) => setFilter("stockStatus", val)}
-              options={STOCK_STATUS_OPTIONS}
-              placeholder="Tüm Stoklar"
-              searchPlaceholder="Durum ara..."
-              leadingIcon={<AlertTriangle className="h-4 w-4" />}
-            />
+            <div className="w-full sm:w-44">
+              <SearchableSelect
+                size="toolbar"
+                value={filters.stockStatus}
+                onValueChange={(val) => setFilter("stockStatus", val)}
+                options={STOCK_STATUS_OPTIONS}
+                placeholder="Tüm Stoklar"
+                searchPlaceholder="Durum ara..."
+                leadingIcon={<AlertTriangle className="h-4 w-4" />}
+              />
+            </div>
           </div>
         </>
       }
@@ -142,6 +145,70 @@ export function InventoryClient({
             </span>
           }
         />
+      }
+      mobileContent={
+        items.length > 0 ? (
+          items.map((product) => {
+            const lockedCategory = isSystemCategory(product.category)
+            const isLow = product.stock_quantity < 10
+            return (
+              <div
+                key={product.id}
+                className="p-4 flex items-start justify-between gap-3"
+              >
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="font-semibold text-sm text-foreground break-words">
+                    {product.name}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {product.category ? (
+                      <StatusBadge
+                        variant={lockedCategory ? "cobalt" : "cyan"}
+                        icon={lockedCategory ? <Lock className="h-3 w-3" /> : undefined}
+                      >
+                        {product.category}
+                      </StatusBadge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        Kategorisiz
+                      </span>
+                    )}
+                    {isLow && (
+                      <span className="text-[10px] text-destructive font-semibold uppercase tracking-wider">
+                        Kritik Stok
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {isLow ? (
+                    <StatusBadge variant="danger" mono>
+                      {formatNumber(product.stock_quantity)}
+                    </StatusBadge>
+                  ) : (
+                    <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+                      {formatNumber(product.stock_quantity)}{" "}
+                      <span className="text-[11px] font-medium text-muted-foreground">
+                        Adet
+                      </span>
+                    </span>
+                  )}
+                  <ProductActions product={product} categories={categories} />
+                </div>
+              </div>
+            )
+          })
+        ) : (
+          <DataTableMobileEmpty
+            icon={<Package className="h-5 w-5" />}
+            title={
+              hasActiveFilters
+                ? "Eşleşen ürün bulunamadı"
+                : "Henüz ürün eklenmemiş"
+            }
+          />
+        )
       }
     >
       <DataTableHead>

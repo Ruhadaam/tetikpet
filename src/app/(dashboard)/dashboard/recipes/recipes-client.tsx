@@ -17,6 +17,7 @@ import {
   DataTableEmpty,
   DataTableHead,
   DataTableHeadCell,
+  DataTableMobileEmpty,
   DataTablePagination,
   DataTableRow,
   DataTableSortableHeadCell,
@@ -157,6 +158,92 @@ export function RecipesClient({
             onPageSizeChange={setPageSize}
             loading={loading}
           />
+        }
+        mobileContent={
+          items.length > 0 ? (
+            items.map((group) => {
+              const capacityVariant =
+                group.maxProducible === 0
+                  ? "danger"
+                  : group.maxProducible < 10
+                    ? "cyan"
+                    : "emerald"
+
+              return (
+                <div key={group.product.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <p className="font-semibold text-sm text-foreground break-words">
+                        {group.product.name}
+                      </p>
+                      <StatusBadge variant={capacityVariant} dot mono>
+                        {group.maxProducible > 0
+                          ? `En fazla ${formatNumber(group.maxProducible)} adet`
+                          : "Stok yetersiz"}
+                      </StatusBadge>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          aria-label="Reçete işlemleri"
+                          className="h-9 w-9 p-0 hover:bg-muted rounded-lg shrink-0"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        className="w-[170px] rounded-xl shadow-xl border border-border p-1"
+                      >
+                        <DropdownMenuItem
+                          onClick={() => setEditingProductId(group.product.id)}
+                          className="rounded-lg py-2 cursor-pointer font-medium"
+                        >
+                          <Pencil className="mr-2 h-4 w-4 text-muted-foreground" /> Düzenle
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive focus:bg-destructive/10 rounded-lg py-2 cursor-pointer font-medium"
+                          onClick={() => setDeletingGroup(group)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" /> Reçeteyi Sil
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.items.map((item) => {
+                      const stock = item.material?.stock_quantity ?? 0
+                      const isLow = stock < item.quantity_per_unit
+                      const isPreform = isSystemCategory(item.material?.category)
+                      return (
+                        <StatusBadge
+                          key={item.id}
+                          variant={isLow ? "danger" : isPreform ? "cobalt" : "neutral"}
+                          icon={isPreform ? <Lock className="h-3 w-3" /> : undefined}
+                        >
+                          <span className="font-mono font-bold">
+                            {item.quantity_per_unit}×
+                          </span>{" "}
+                          {item.material?.name ?? "Silinmiş Ürün"}
+                        </StatusBadge>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })
+          ) : (
+            <DataTableMobileEmpty
+              icon={<Layers className="h-5 w-5" />}
+              title={
+                hasActiveFilters
+                  ? "Arama kriterine uygun reçete bulunamadı"
+                  : "Henüz ürün reçetesi oluşturulmamış"
+              }
+            />
+          )
         }
       >
         <DataTableHead>
@@ -302,7 +389,7 @@ export function RecipesClient({
         }}
       >
         <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
-          <div className="p-7 space-y-4">
+          <div className="p-5 sm:p-7 space-y-4">
             <DialogHeader className="text-left space-y-1.5">
               <div className="flex items-center gap-2.5">
                 <div className="bg-destructive/10 p-2 rounded-lg text-destructive">
@@ -318,14 +405,19 @@ export function RecipesClient({
             </p>
           </div>
 
-          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
-            <ActionButton variant="ghost" onClick={() => setDeletingGroup(null)}>
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-5 sm:px-7 py-3.5 sm:py-4 gap-2.5">
+            <ActionButton
+              variant="ghost"
+              onClick={() => setDeletingGroup(null)}
+              className="w-full sm:w-auto"
+            >
               İptal
             </ActionButton>
             <ActionButton
               variant="danger"
               onClick={handleConfirmDelete}
               loading={deleting}
+              className="w-full sm:w-auto"
             >
               Evet, Reçeteyi Sil
             </ActionButton>

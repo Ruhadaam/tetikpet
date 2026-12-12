@@ -17,10 +17,10 @@ export default async function ProductionEntryPage() {
   ])
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6 sm:space-y-10">
       <PageHeader title="Üretim Girişi" />
 
-      <div className="space-y-12">
+      <div className="space-y-7 sm:space-y-12">
         <ProductionForm products={products} machines={machines} recipes={recipes} />
 
         <div className="max-w-5xl mx-auto pt-4">

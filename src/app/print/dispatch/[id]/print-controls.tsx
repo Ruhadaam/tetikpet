@@ -14,7 +14,7 @@ export function PrintControls({ autoPrint = false }: { autoPrint?: boolean }) {
   }, [autoPrint])
 
   return (
-    <div className="print:hidden sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur px-6 py-3">
+    <div className="print:hidden sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
         <span className="text-xs font-medium text-slate-500">
           Yazdırma önizlemesi

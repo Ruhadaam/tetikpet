@@ -150,7 +150,7 @@ export function ProductionForm({
         noPadding
       >
         <form onSubmit={onSubmit}>
-          <div className="p-6 sm:p-7 space-y-6">
+          <div className="p-4 sm:p-6 md:p-7 space-y-5 sm:space-y-6">
             <div className="inline-flex w-full sm:w-auto rounded-xl border border-border/80 bg-muted/40 p-1 gap-1">
               <button
                 type="button"
@@ -180,7 +180,7 @@ export function ProductionForm({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-7">
               <div className="space-y-5">
                 <SelectField
                   label="Ürün"
@@ -216,6 +216,7 @@ export function ProductionForm({
                   </label>
                   <Input
                     type="number"
+                    inputMode="numeric"
                     placeholder="0"
                     value={formData.quantity}
                     onChange={(e) =>
@@ -337,7 +338,7 @@ export function ProductionForm({
             )}
           </div>
 
-          <div className="border-t border-border/70 bg-muted/35 px-6 sm:px-7 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="border-t border-border/70 bg-muted/35 px-4 sm:px-6 md:px-7 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="text-xs">
               {selectedProduct ? (
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.08] px-3 py-1.5 text-emerald-800 dark:text-emerald-300 font-medium">
@@ -368,6 +369,7 @@ export function ProductionForm({
               icon={<Save className="h-4 w-4" />}
               loading={loading}
               disabled={!isFormValid}
+              className="w-full sm:w-auto"
             >
               {isProduction ? "Üretim Kaydını Tamamla" : "Stok Girişini Tamamla"}
             </ActionButton>

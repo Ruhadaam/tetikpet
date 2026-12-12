@@ -264,35 +264,40 @@ export function DispatchForm({
               disabled={loading}
             />
           </div>
-          <ActionButton
-            variant="ghost"
-            size="sm"
-            icon={<RotateCcw className="h-3.5 w-3.5" />}
-            onClick={clearAll}
-            disabled={!hasAnyInput || loading}
-          >
-            Temizle
-          </ActionButton>
-          <ActionButton
-            variant="secondary"
-            size="sm"
-            icon={<Plus className="h-3.5 w-3.5" />}
-            onClick={addRow}
-            disabled={loading}
-          >
-            Satır Ekle
-          </ActionButton>
-        </>
-      }
-      footer={
-        <>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="grid grid-cols-2 sm:contents gap-2">
+            <ActionButton
+              variant="ghost"
+              size="sm"
+              icon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={clearAll}
+              disabled={!hasAnyInput || loading}
+              className="w-full sm:w-auto"
+            >
+              Temizle
+            </ActionButton>
             <ActionButton
               variant="secondary"
               size="sm"
               icon={<Plus className="h-3.5 w-3.5" />}
               onClick={addRow}
               disabled={loading}
+              className="w-full sm:w-auto"
+            >
+              Satır Ekle
+            </ActionButton>
+          </div>
+        </>
+      }
+      footer={
+        <>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 w-full sm:w-auto">
+            <ActionButton
+              variant="secondary"
+              size="sm"
+              icon={<Plus className="h-3.5 w-3.5" />}
+              onClick={addRow}
+              disabled={loading}
+              className="w-full sm:w-auto"
             >
               Satır Ekle
             </ActionButton>
@@ -339,11 +344,102 @@ export function DispatchForm({
             loading={loading}
             disabled={!canSubmit}
             onClick={handleSubmit}
+            className="w-full sm:w-auto"
           >
             Kayıt Oluştur
           </ActionButton>
         </>
       }
+      mobileContent={rows.map((row, index) => {
+        const rowHasAnyValue =
+          row.productId !== "" || row.paket !== "" || row.adet !== ""
+        const isRemoveDisabled = loading || (rows.length === 1 && !rowHasAnyValue)
+        const pkg = Math.floor(Number(row.paket) || 0)
+        const units = Math.floor(Number(row.adet) || 0)
+        const rowTotal = pkg > 0 && units > 0 ? pkg * units : 0
+
+        return (
+          <div key={row.id} className="p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Satır {index + 1}
+                </span>
+                {rowTotal > 0 && (
+                  <StatusBadge variant="cobalt" mono>
+                    {formatNumber(rowTotal)} Adet
+                  </StatusBadge>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => removeRow(row.id)}
+                disabled={isRemoveDisabled}
+                aria-label={`Satır ${index + 1} sil`}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+
+            <SearchableSelect
+              value={row.productId}
+              onValueChange={(val) =>
+                updateRow(row.id, { productId: val })
+              }
+              options={productOptions}
+              placeholder="Ürün seçin..."
+              searchPlaceholder="Ürün ara..."
+              emptyText="Ürün bulunamadı"
+              leadingIcon={<Box className="h-4 w-4" />}
+              disabled={loading}
+            />
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <label className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Paket
+                </label>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={row.paket}
+                  onChange={(e) =>
+                    updateRow(row.id, {
+                      paket: sanitizeNumeric(e.target.value),
+                    })
+                  }
+                  placeholder="0"
+                  aria-label={`Satır ${index + 1} paket`}
+                  disabled={loading}
+                  className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3 text-center font-mono text-sm font-bold tabular-nums shadow-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Adet
+                </label>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={row.adet}
+                  onChange={(e) =>
+                    updateRow(row.id, {
+                      adet: sanitizeNumeric(e.target.value),
+                    })
+                  }
+                  placeholder="0"
+                  aria-label={`Satır ${index + 1} adet`}
+                  disabled={loading}
+                  className="h-11 bg-background border border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15 rounded-lg px-3 text-center font-mono text-sm font-bold tabular-nums shadow-none"
+                />
+              </div>
+            </div>
+          </div>
+        )
+      })}
     >
       <DataTableHead>
         <DataTableHeadCell>PET ADI</DataTableHeadCell>

@@ -64,7 +64,7 @@ export function AddCustomerDialog() {
       </DialogTrigger>
       <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden">
         <form onSubmit={onSubmit}>
-          <div className="p-7 space-y-5">
+          <div className="p-5 sm:p-7 space-y-5 max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain">
             <DialogHeader className="text-left space-y-1.5">
               <div className="flex items-center gap-2.5">
                 <div className="bg-primary/10 p-2 rounded-lg text-primary">
@@ -103,11 +103,12 @@ export function AddCustomerDialog() {
             </div>
           </div>
 
-          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4">
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-5 sm:px-7 py-3.5 sm:py-4">
             <ActionButton
               type="submit"
               loading={loading}
               disabled={!isFormValid}
+              className="w-full sm:w-auto"
             >
               Müşteriyi Kaydet
             </ActionButton>

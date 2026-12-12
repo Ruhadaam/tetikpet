@@ -220,7 +220,7 @@ function EditDispatchDialogForm({
 
   return (
     <form onSubmit={onSubmit}>
-      <div className="p-6 space-y-5 max-h-[75dvh] overflow-y-auto overscroll-contain">
+      <div className="p-4 sm:p-6 space-y-5 max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain">
         <DialogHeader className="text-left space-y-1">
           <div className="flex items-center gap-2.5">
             <div className="bg-primary/10 p-2 rounded-lg text-primary">
@@ -298,7 +298,7 @@ function EditDispatchDialogForm({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <div className="w-24">
+                    <div className="flex-1 sm:w-24 sm:flex-none">
                       <Input
                         type="text"
                         inputMode="numeric"
@@ -318,7 +318,7 @@ function EditDispatchDialogForm({
                     <span className="text-xs text-muted-foreground font-mono">
                       ×
                     </span>
-                    <div className="w-24">
+                    <div className="flex-1 sm:w-24 sm:flex-none">
                       <Input
                         type="text"
                         inputMode="numeric"
@@ -375,11 +375,21 @@ function EditDispatchDialogForm({
         </div>
       </div>
 
-      <DialogFooter className="bg-muted/35 border-t border-border/70 px-6 py-4 gap-2.5">
-        <ActionButton variant="ghost" onClick={onClose} disabled={loading}>
+      <DialogFooter className="bg-muted/35 border-t border-border/70 px-4 sm:px-6 py-3.5 sm:py-4 gap-2.5">
+        <ActionButton
+          variant="ghost"
+          onClick={onClose}
+          disabled={loading}
+          className="w-full sm:w-auto"
+        >
           İptal
         </ActionButton>
-        <ActionButton type="submit" loading={loading} disabled={!canSubmit}>
+        <ActionButton
+          type="submit"
+          loading={loading}
+          disabled={!canSubmit}
+          className="w-full sm:w-auto"
+        >
           Güncellemeyi Kaydet
         </ActionButton>
       </DialogFooter>

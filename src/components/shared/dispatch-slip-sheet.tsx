@@ -57,21 +57,23 @@ export function DispatchSlipSheet({
       </div>
 
       <div className="mt-4 overflow-x-auto border border-slate-700 bg-white">
-        <table className="w-full min-w-[460px] border-collapse">
+        <table className="w-full border-collapse">
           <thead>
-            <tr className="bg-neutral-200 border-b border-slate-700 text-xs font-extrabold uppercase tracking-wide text-slate-950">
-              <th className="w-[105px] py-2.5 px-3 text-center border-r border-slate-700 leading-tight">
+            <tr className="bg-neutral-200 border-b border-slate-700 text-[10px] sm:text-xs font-extrabold uppercase tracking-wide text-slate-950">
+              <th className="w-[68px] sm:w-[105px] print:w-[105px] py-2 sm:py-2.5 px-1.5 sm:px-3 text-center border-r border-slate-700 leading-tight">
                 TOPLAM
                 <br />
                 ADET
               </th>
-              <th className="py-2.5 px-4 text-center border-r border-slate-700">
+              <th className="py-2 sm:py-2.5 px-2.5 sm:px-4 text-center border-r border-slate-700">
                 PET ADI
               </th>
-              <th className="w-[86px] py-2.5 px-3 text-center border-r border-slate-700">
+              <th className="w-[56px] sm:w-[86px] print:w-[86px] py-2 sm:py-2.5 px-1.5 sm:px-3 text-center border-r border-slate-700">
                 PAKET
               </th>
-              <th className="w-[92px] py-2.5 px-3 text-center">ADET</th>
+              <th className="w-[58px] sm:w-[92px] print:w-[92px] py-2 sm:py-2.5 px-1.5 sm:px-3 text-center">
+                ADET
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -81,16 +83,16 @@ export function DispatchSlipSheet({
                   key={item.id}
                   className="border-b border-dotted border-slate-500 last:border-b-0"
                 >
-                  <td className="py-2 px-3 text-center font-mono text-sm font-semibold tabular-nums text-slate-950 bg-[#e6f2fa] border-r border-slate-700">
+                  <td className="py-2 px-1.5 sm:px-3 text-center font-mono text-xs sm:text-sm font-semibold tabular-nums text-slate-950 bg-[#e6f2fa] border-r border-slate-700">
                     {formatNumber(item.quantity)}
                   </td>
-                  <td className="py-2 px-4 text-left text-sm font-medium text-slate-950 border-r border-slate-700">
+                  <td className="py-2 px-2.5 sm:px-4 text-left text-xs sm:text-sm font-medium text-slate-950 border-r border-slate-700 break-words">
                     {item.products?.name || "---"}
                   </td>
-                  <td className="py-2 px-3 text-center font-mono text-sm tabular-nums text-slate-950 border-r border-slate-700">
+                  <td className="py-2 px-1.5 sm:px-3 text-center font-mono text-xs sm:text-sm tabular-nums text-slate-950 border-r border-slate-700">
                     {formatNumber(item.package_count)}
                   </td>
-                  <td className="py-2 px-3 text-center font-mono text-sm tabular-nums text-slate-950">
+                  <td className="py-2 px-1.5 sm:px-3 text-center font-mono text-xs sm:text-sm tabular-nums text-slate-950">
                     {formatNumber(item.units_per_package)}
                   </td>
                 </tr>
@@ -108,16 +110,16 @@ export function DispatchSlipSheet({
           </tbody>
           <tfoot>
             <tr className="bg-[#e6f2fa] border-t border-slate-700 font-bold text-slate-950">
-              <td className="py-2 px-3 text-center font-mono text-sm tabular-nums border-r border-slate-700">
+              <td className="py-2 px-1.5 sm:px-3 text-center font-mono text-xs sm:text-sm tabular-nums border-r border-slate-700">
                 {formatNumber(dispatch.total_quantity)}
               </td>
-              <td className="py-2 pr-4 pl-4 text-right text-xs uppercase tracking-wider border-r border-slate-700">
+              <td className="py-2 px-2.5 sm:px-4 text-right text-[11px] sm:text-xs uppercase tracking-wider border-r border-slate-700">
                 TOPLAM
               </td>
-              <td className="py-2 px-3 text-center font-mono text-sm tabular-nums border-r border-slate-700">
+              <td className="py-2 px-1.5 sm:px-3 text-center font-mono text-xs sm:text-sm tabular-nums border-r border-slate-700">
                 {formatNumber(dispatch.total_packages)}
               </td>
-              <td className="py-2 px-3" />
+              <td className="py-2 px-1.5 sm:px-3" />
             </tr>
           </tfoot>
         </table>

@@ -10,6 +10,7 @@ import {
   DataTableEmpty,
   DataTableHead,
   DataTableHeadCell,
+  DataTableMobileEmpty,
   DataTablePagination,
   DataTableRow,
   DataTableSortableHeadCell,
@@ -168,6 +169,79 @@ export function RecentDispatchesClient({
             loading={loading}
           />
         }
+        mobileContent={
+          items.length > 0 ? (
+            items.map((d) => (
+              <div key={d.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                      <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">
+                        {d.customers?.name || "Silinmiş Müşteri"}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 font-mono">
+                        <Clock className="h-3 w-3" />
+                        {formatDateTR(d.created_at)}
+                      </span>
+                      <span className="opacity-40">•</span>
+                      <span className="font-mono tabular-nums">
+                        {d.items.length} kalem • {formatNumber(d.total_packages)} paket •{" "}
+                        <strong className="text-foreground">
+                          {formatNumber(d.total_quantity)} adet
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-md border border-border/80 bg-muted/40 px-2 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground">
+                    #{d.id.slice(0, 8).toUpperCase()}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-0.5">
+                  <ActionButton
+                    variant="secondary"
+                    size="sm"
+                    icon={<Eye className="h-3.5 w-3.5" />}
+                    onClick={() => setSelectedDispatch(d)}
+                    className="w-full"
+                  >
+                    Detay
+                  </ActionButton>
+                  <ActionButton
+                    variant="secondary"
+                    size="sm"
+                    icon={<Pencil className="h-3.5 w-3.5" />}
+                    onClick={() => setEditingDispatch(d)}
+                    className="w-full"
+                  >
+                    Güncelle
+                  </ActionButton>
+                  <ActionButton
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 className="h-3.5 w-3.5" />}
+                    onClick={() => setDeletingDispatch(d)}
+                    className="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
+                  >
+                    Sil
+                  </ActionButton>
+                </div>
+              </div>
+            ))
+          ) : (
+            <DataTableMobileEmpty
+              icon={<History className="h-5 w-5" />}
+              title={
+                hasActiveFilters
+                  ? "Eşleşen sevkiyat kaydı bulunamadı"
+                  : "Henüz sevkiyat kaydı bulunmuyor"
+              }
+            />
+          )
+        }
       >
         <DataTableHead>
           <DataTableSortableHeadCell
@@ -259,14 +333,14 @@ export function RecentDispatchesClient({
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="p-5 sm:p-6 max-h-[75dvh] overflow-y-auto overscroll-contain bg-muted/20">
-                <div className="rounded-lg border border-border/80 bg-white p-5 sm:p-6 shadow-xs">
+              <div className="p-3 sm:p-6 max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain bg-muted/20">
+                <div className="rounded-lg border border-border/80 bg-white p-3.5 sm:p-6 shadow-xs">
                   <DispatchSlipSheet dispatch={selectedDispatch} />
                 </div>
               </div>
 
-              <DialogFooter className="bg-muted/35 border-t border-border/70 px-6 py-3.5 sm:items-center sm:justify-between">
-                <div className="text-xs text-muted-foreground font-mono tabular-nums">
+              <DialogFooter className="bg-muted/35 border-t border-border/70 px-4 sm:px-6 py-3.5 flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="text-xs text-muted-foreground font-mono tabular-nums text-center sm:text-left">
                   Toplam Paket:{" "}
                   <strong className="text-foreground">
                     {formatNumber(selectedDispatch.total_packages)}
@@ -276,11 +350,12 @@ export function RecentDispatchesClient({
                     {formatNumber(selectedDispatch.total_quantity)} Adet
                   </strong>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                   <ActionButton
                     variant="secondary"
                     size="sm"
                     onClick={() => setSelectedDispatch(null)}
+                    className="w-full sm:w-auto"
                   >
                     Kapat
                   </ActionButton>
@@ -295,6 +370,7 @@ export function RecentDispatchesClient({
                         "noopener,noreferrer"
                       )
                     }
+                    className="w-full sm:w-auto"
                   >
                     Yazdır
                   </ActionButton>
@@ -326,7 +402,7 @@ export function RecentDispatchesClient({
         }}
       >
         <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden gap-0">
-          <div className="p-7 space-y-4">
+          <div className="p-5 sm:p-7 space-y-4">
             <DialogHeader className="text-left space-y-1.5">
               <div className="flex items-center gap-2.5">
                 <div className="bg-destructive/10 p-2 rounded-lg text-destructive">
@@ -349,11 +425,12 @@ export function RecentDispatchesClient({
             </p>
           </div>
 
-          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-5 sm:px-7 py-3.5 sm:py-4 gap-2.5">
             <ActionButton
               variant="ghost"
               onClick={() => setDeletingDispatch(null)}
               disabled={deleting}
+              className="w-full sm:w-auto"
             >
               İptal
             </ActionButton>
@@ -361,6 +438,7 @@ export function RecentDispatchesClient({
               variant="danger"
               onClick={handleConfirmDelete}
               loading={deleting}
+              className="w-full sm:w-auto"
             >
               Evet, Sil
             </ActionButton>

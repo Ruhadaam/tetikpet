@@ -74,7 +74,10 @@ export function MachineActions({ machine }: { machine: Machine }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-muted rounded-lg">
+          <Button
+            variant="ghost"
+            className="h-9 w-9 sm:h-8 sm:w-8 p-0 hover:bg-muted rounded-lg"
+          >
             <span className="sr-only">Menüyü aç</span>
             <MoreHorizontal className="h-4 w-4" />
           </Button>
@@ -101,7 +104,7 @@ export function MachineActions({ machine }: { machine: Machine }) {
       <Dialog open={isUpdateOpen} onOpenChange={handleOpenUpdate}>
         <DialogContent className="sm:max-w-[450px] p-0 overflow-hidden">
           <form onSubmit={onUpdate}>
-            <div className="p-7 space-y-5">
+            <div className="p-5 sm:p-7 space-y-5">
               <DialogHeader className="text-left space-y-1.5">
                 <div className="flex items-center gap-2.5">
                   <div className="bg-primary/10 p-2 rounded-lg text-primary">
@@ -126,14 +129,19 @@ export function MachineActions({ machine }: { machine: Machine }) {
               </div>
             </div>
 
-            <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
+            <DialogFooter className="bg-muted/35 border-t border-border/70 px-5 sm:px-7 py-3.5 sm:py-4 gap-2.5">
               <ActionButton
                 variant="ghost"
                 onClick={() => setIsUpdateOpen(false)}
+                className="w-full sm:w-auto"
               >
                 İptal
               </ActionButton>
-              <ActionButton type="submit" loading={loading}>
+              <ActionButton
+                type="submit"
+                loading={loading}
+                className="w-full sm:w-auto"
+              >
                 Değişiklikleri Kaydet
               </ActionButton>
             </DialogFooter>
@@ -143,7 +151,7 @@ export function MachineActions({ machine }: { machine: Machine }) {
 
       <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
         <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
-          <div className="p-7 space-y-4">
+          <div className="p-5 sm:p-7 space-y-4">
             <DialogHeader className="text-left space-y-1.5">
               <div className="flex items-center gap-2.5">
                 <div className="bg-destructive/10 p-2 rounded-lg text-destructive">
@@ -159,10 +167,11 @@ export function MachineActions({ machine }: { machine: Machine }) {
             </p>
           </div>
 
-          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-5 sm:px-7 py-3.5 sm:py-4 gap-2.5">
             <ActionButton
               variant="ghost"
               onClick={() => setIsDeleteOpen(false)}
+              className="w-full sm:w-auto"
             >
               İptal
             </ActionButton>
@@ -170,6 +179,7 @@ export function MachineActions({ machine }: { machine: Machine }) {
               variant="danger"
               onClick={onDelete}
               loading={loading}
+              className="w-full sm:w-auto"
             >
               Evet, Sil
             </ActionButton>

@@ -53,9 +53,9 @@ export default async function PrintTodayProductionPage({
 
       <PrintControls />
 
-      <div className="mx-auto max-w-4xl px-6 py-8 print:max-w-none print:px-0 print:py-0">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 py-5 sm:py-8 print:max-w-none print:px-0 print:py-0">
         <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b-2 border-slate-900 pb-4 mb-5">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
             <img
               src="/TetikpetLogo.png"
               alt="Tetikpet"
@@ -128,7 +128,8 @@ export default async function PrintTodayProductionPage({
         </section>
 
         {report.items.length > 0 ? (
-          <table className="w-full border-collapse text-xs">
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[540px] print:min-w-0 border-collapse text-xs">
             <thead className="print:table-header-group">
               <tr className="border-y border-slate-300 bg-slate-100 text-left text-[11px] font-bold uppercase tracking-wider text-slate-700">
                 <th className="py-2.5 px-3 w-10">#</th>
@@ -179,7 +180,8 @@ export default async function PrintTodayProductionPage({
                 </td>
               </tr>
             </tfoot>
-          </table>
+            </table>
+          </div>
         ) : (
           <div className="rounded-lg border border-slate-200 py-12 text-center text-sm text-slate-500">
             Raporlanacak kayıt bulunamadı.

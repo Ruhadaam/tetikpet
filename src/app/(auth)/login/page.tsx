@@ -5,14 +5,14 @@ import Link from "next/link"
 
 export default function LoginPage() {
   return (
-    <div className="rail-sidebar relative flex min-h-dvh items-center justify-center p-4 overflow-hidden">
+    <div className="rail-sidebar relative flex min-h-dvh items-center justify-center px-4 py-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-hidden">
       <div
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(0,164,228,0.22),transparent)]"
         aria-hidden="true"
       />
-      <div className="surface-card relative z-10 w-full max-w-md space-y-7 rounded-2xl p-8 text-foreground">
+      <div className="surface-card relative z-10 w-full max-w-md space-y-6 sm:space-y-7 rounded-2xl p-6 sm:p-8 text-foreground">
         <div className="flex flex-col items-center text-center space-y-2.5">
-          <div className="h-14 w-52 overflow-hidden">
+          <div className="h-12 sm:h-14 w-44 sm:w-52 overflow-hidden">
             <img
               src="/TetikpetLogo.png"
               alt={APP_NAME}
@@ -36,6 +36,10 @@ export default function LoginPage() {
               id="email"
               placeholder="ornek@tetikpet.com"
               type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
               required
               className="h-11 bg-background border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15"
             />
@@ -55,6 +59,7 @@ export default function LoginPage() {
             <Input
               id="password"
               type="password"
+              autoComplete="current-password"
               required
               className="h-11 bg-background border-input focus-visible:border-primary/60 focus-visible:ring-3 focus-visible:ring-primary/15"
             />

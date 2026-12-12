@@ -182,7 +182,7 @@ export function RecipeDialog({
       )}
       <DialogContent className="sm:max-w-[580px] p-0 overflow-hidden">
         <form onSubmit={onSubmit}>
-          <div className="p-7 space-y-5 max-h-[75dvh] overflow-y-auto overscroll-contain">
+          <div className="p-5 sm:p-7 space-y-5 max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain">
             <DialogHeader className="text-left space-y-1.5">
               <div className="flex items-center gap-2.5">
                 <div className="bg-primary/10 p-2 rounded-lg text-primary">
@@ -261,9 +261,10 @@ export function RecipeDialog({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <div className="w-24">
+                        <div className="flex-1 sm:w-24 sm:flex-none">
                           <Input
                             type="number"
+                            inputMode="numeric"
                             min={1}
                             value={row.quantity_per_unit}
                             onChange={(e) =>
@@ -317,14 +318,19 @@ export function RecipeDialog({
             )}
           </div>
 
-          <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
-            <ActionButton variant="ghost" onClick={() => setOpen(false)}>
+          <DialogFooter className="bg-muted/35 border-t border-border/70 px-5 sm:px-7 py-3.5 sm:py-4 gap-2.5">
+            <ActionButton
+              variant="ghost"
+              onClick={() => setOpen(false)}
+              className="w-full sm:w-auto"
+            >
               İptal
             </ActionButton>
             <ActionButton
               type="submit"
               loading={loading}
               disabled={!isFormValid}
+              className="w-full sm:w-auto"
             >
               Reçeteyi Kaydet
             </ActionButton>

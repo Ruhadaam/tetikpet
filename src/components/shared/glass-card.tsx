@@ -33,7 +33,7 @@ export function GlassCard({
       {...props}
     >
       {(title || description || action) && (
-        <CardHeader className="border-b border-border/70 bg-muted/35 py-4 px-6 flex flex-row items-center justify-between gap-4 space-y-0">
+        <CardHeader className="border-b border-border/70 bg-muted/35 py-3.5 sm:py-4 px-4 sm:px-6 flex flex-row flex-wrap items-center justify-between gap-2 sm:gap-4 space-y-0">
           <div className="space-y-0.5">
             {title && (
               <CardTitle className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
@@ -49,7 +49,7 @@ export function GlassCard({
           {action && <div className="shrink-0">{action}</div>}
         </CardHeader>
       )}
-      <CardContent className={cn(noPadding ? "p-0" : "p-6")}>
+      <CardContent className={cn(noPadding ? "p-0" : "p-4 sm:p-6")}>
         {children}
       </CardContent>
     </Card>

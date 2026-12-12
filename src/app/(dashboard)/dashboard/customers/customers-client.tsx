@@ -8,6 +8,7 @@ import {
   DataTableEmpty,
   DataTableHead,
   DataTableHeadCell,
+  DataTableMobileEmpty,
   DataTablePagination,
   DataTableRow,
   DataTableSortableHeadCell,
@@ -100,6 +101,48 @@ export function CustomersClient({
           onPageSizeChange={setPageSize}
           loading={loading}
         />
+      }
+      mobileContent={
+        items.length > 0 ? (
+          items.map((customer) => (
+            <div
+              key={customer.id}
+              className="p-4 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-semibold text-sm text-foreground break-words">
+                  {customer.name}
+                </p>
+                {customer.phone ? (
+                  <a
+                    href={`tel:${customer.phone}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-mono text-primary hover:underline"
+                  >
+                    <Phone className="h-3.5 w-3.5 shrink-0" />
+                    {customer.phone}
+                  </a>
+                ) : (
+                  <div className="inline-flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
+                    <Phone className="h-3.5 w-3.5 shrink-0" />
+                    Belirtilmemiş
+                  </div>
+                )}
+              </div>
+              <div className="shrink-0">
+                <CustomerActions customer={customer} />
+              </div>
+            </div>
+          ))
+        ) : (
+          <DataTableMobileEmpty
+            icon={<Building2 className="h-5 w-5" />}
+            title={
+              hasActiveFilters
+                ? "Arama kriterine uygun müşteri bulunamadı"
+                : "Henüz müşteri eklenmemiş"
+            }
+          />
+        )
       }
     >
       <DataTableHead>

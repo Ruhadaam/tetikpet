@@ -9,6 +9,7 @@ import {
   DataTableEmpty,
   DataTableHead,
   DataTableHeadCell,
+  DataTableMobileEmpty,
   DataTablePagination,
   DataTableRow,
   DataTableSortableHeadCell,
@@ -74,6 +75,37 @@ export function MachinesClient({
           onPageSizeChange={setPageSize}
           loading={loading}
         />
+      }
+      mobileContent={
+        items.length > 0 ? (
+          items.map((machine) => (
+            <div
+              key={machine.id}
+              className="p-4 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-semibold text-sm text-foreground break-words">
+                  {machine.name}
+                </p>
+                <p className="text-xs font-mono text-muted-foreground">
+                  Kayıt: {formatDateTR(machine.created_at)}
+                </p>
+              </div>
+              <div className="shrink-0">
+                <MachineActions machine={machine} />
+              </div>
+            </div>
+          ))
+        ) : (
+          <DataTableMobileEmpty
+            icon={<Cpu className="h-5 w-5" />}
+            title={
+              hasActiveFilters
+                ? "Eşleşen makine bulunamadı"
+                : "Sisteme henüz makine tanımlanmamış"
+            }
+          />
+        )
       }
     >
       <DataTableHead>

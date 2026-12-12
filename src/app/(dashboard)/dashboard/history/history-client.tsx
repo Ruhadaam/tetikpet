@@ -8,6 +8,7 @@ import {
   DataTableEmpty,
   DataTableHead,
   DataTableHeadCell,
+  DataTableMobileEmpty,
   DataTablePagination,
   DataTableRow,
   DataTableSortableHeadCell,
@@ -108,28 +109,30 @@ export function HistoryClient({
               className="sm:w-56"
             />
 
-            <div className="w-full sm:w-40">
-              <SearchableSelect
-                size="toolbar"
-                value={filters.type}
-                onValueChange={(val) => setFilter("type", val)}
-                options={TYPE_OPTIONS}
-                placeholder="Tüm Türler"
-                searchPlaceholder="Tür ara..."
-                leadingIcon={<Layers className="h-4 w-4" />}
-              />
-            </div>
+            <div className="grid grid-cols-2 sm:contents gap-2">
+              <div className="w-full sm:w-40">
+                <SearchableSelect
+                  size="toolbar"
+                  value={filters.type}
+                  onValueChange={(val) => setFilter("type", val)}
+                  options={TYPE_OPTIONS}
+                  placeholder="Tüm Türler"
+                  searchPlaceholder="Tür ara..."
+                  leadingIcon={<Layers className="h-4 w-4" />}
+                />
+              </div>
 
-            <div className="w-full sm:w-48">
-              <SearchableSelect
-                size="toolbar"
-                value={filters.machineId}
-                onValueChange={(val) => setFilter("machineId", val)}
-                options={machineOptions}
-                placeholder="Tüm Makineler"
-                searchPlaceholder="Makine ara..."
-                leadingIcon={<Factory className="h-4 w-4" />}
-              />
+              <div className="w-full sm:w-48">
+                <SearchableSelect
+                  size="toolbar"
+                  value={filters.machineId}
+                  onValueChange={(val) => setFilter("machineId", val)}
+                  options={machineOptions}
+                  placeholder="Tüm Makineler"
+                  searchPlaceholder="Makine ara..."
+                  leadingIcon={<Factory className="h-4 w-4" />}
+                />
+              </div>
             </div>
           </>
         }
@@ -143,6 +146,74 @@ export function HistoryClient({
             onPageSizeChange={setPageSize}
             loading={loading}
           />
+        }
+        mobileContent={
+          items.length > 0 ? (
+            items.map((p) => {
+              const isStockIn = p.type === "stock_in"
+              return (
+                <div key={p.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="font-semibold text-sm text-foreground break-words">
+                        {p.products?.name || "Bilinmeyen Ürün"}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge
+                          variant={isStockIn ? "emerald" : "cobalt"}
+                          icon={
+                            isStockIn ? (
+                              <PackagePlus className="h-3 w-3" />
+                            ) : (
+                              <Factory className="h-3 w-3" />
+                            )
+                          }
+                        >
+                          {isStockIn ? "Stok Girişi" : "Üretim"}
+                        </StatusBadge>
+                        <StatusBadge variant={isStockIn ? "emerald" : "cobalt"} mono>
+                          +{formatNumber(p.quantity)}
+                        </StatusBadge>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingEntry(p)}
+                      aria-label="Düzenle"
+                      title="Düzenle"
+                      className="btn-motion inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 font-mono">
+                      <Calendar className="h-3 w-3" />
+                      {formatDateTR(p.created_at)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono">
+                      <Clock className="h-3 w-3" />
+                      {formatTimeTR(p.created_at)}
+                    </span>
+                    <span className="opacity-40">•</span>
+                    <span className="font-medium truncate">
+                      {isStockIn ? "Dış Alım" : p.machines?.name || "Bilinmeyen Makine"}
+                    </span>
+                  </div>
+                </div>
+              )
+            })
+          ) : (
+            <DataTableMobileEmpty
+              icon={<Activity className="h-5 w-5" />}
+              title={
+                hasActiveFilters
+                  ? "Eşleşen kayıt bulunamadı"
+                  : "Henüz üretim kaydı bulunmuyor"
+              }
+            />
+          )
         }
       >
         <DataTableHead>

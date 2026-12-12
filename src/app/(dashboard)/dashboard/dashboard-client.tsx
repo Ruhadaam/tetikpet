@@ -90,7 +90,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-3.5 sm:gap-5 grid-cols-1 sm:grid-cols-3">
         {stats.map((stat) => (
           <GlassCard key={stat.label} className="relative group">
             <span
@@ -140,7 +140,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             {recentProductions.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between px-6 py-4 hover:bg-primary/[0.025] transition-colors"
+                className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 hover:bg-primary/[0.025] transition-colors"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/8 text-primary border border-primary/10">
@@ -164,8 +164,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                     </div>
                   </div>
                 </div>
-                <div className="shrink-0 pl-3">
-                  <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 font-mono text-xs font-semibold text-primary tabular-nums">
+                <div className="shrink-0 pl-2 sm:pl-3">
+                  <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 sm:px-3 py-0.5 sm:py-1 font-mono text-[11px] sm:text-xs font-semibold text-primary tabular-nums">
                     +{formatNumber(p.quantity)} Adet
                   </span>
                 </div>
@@ -204,7 +204,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="btn-motion group flex items-center justify-between rounded-xl border border-border/80 bg-background px-3.5 py-3 hover:border-primary/30 hover:bg-primary/[0.025]"
+                  className="btn-motion group flex min-h-[52px] items-center justify-between rounded-xl border border-border/80 bg-background px-3.5 py-3 hover:border-primary/30 hover:bg-primary/[0.025]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div

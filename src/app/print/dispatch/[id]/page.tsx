@@ -44,7 +44,7 @@ export default async function PrintDispatchPage({
 
       <PrintControls autoPrint={autoPrint} />
 
-      <div className="mx-auto max-w-3xl px-6 py-8 print:max-w-none print:px-0 print:py-0">
+      <div className="mx-auto max-w-3xl px-3.5 sm:px-6 py-5 sm:py-8 print:max-w-none print:px-0 print:py-0">
         <DispatchSlipSheet dispatch={dispatch} />
       </div>
     </div>

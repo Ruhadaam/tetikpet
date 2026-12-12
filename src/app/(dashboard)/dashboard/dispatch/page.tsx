@@ -15,7 +15,7 @@ export default async function DispatchPage() {
     <div>
       <PageHeader title="Sevkiyat Girişi" />
 
-      <div className="space-y-10">
+      <div className="space-y-7 sm:space-y-10">
         <DispatchForm products={products} customers={customers} />
 
         <RecentDispatchesClient

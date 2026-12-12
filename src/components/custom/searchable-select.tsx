@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, Search, X } from "lucide-react"
 import {
   Popover,
@@ -48,6 +48,7 @@ export function SearchableSelect({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [highlightedIndex, setHighlightedIndex] = useState(0)
+  const listboxId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -81,6 +82,7 @@ export function SearchableSelect({
 
   useEffect(() => {
     if (!open) return
+    if (!window.matchMedia("(pointer: fine)").matches) return
     const timer = requestAnimationFrame(() => {
       inputRef.current?.focus()
     })
@@ -127,6 +129,7 @@ export function SearchableSelect({
           type="button"
           role="combobox"
           aria-expanded={open}
+          aria-controls={listboxId}
           disabled={disabled}
           className={cn(
             "flex w-full items-center justify-between gap-2 text-left transition-colors outline-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
@@ -168,7 +171,7 @@ export function SearchableSelect({
         align="start"
         sideOffset={6}
         className={cn(
-          "w-(--radix-popover-trigger-width) min-w-[240px] p-1.5 rounded-xl border border-border bg-popover shadow-xl",
+          "w-(--radix-popover-trigger-width) min-w-[min(240px,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] p-1.5 rounded-xl border border-border bg-popover shadow-xl",
           contentClassName
         )}
       >
@@ -203,9 +206,11 @@ export function SearchableSelect({
         </div>
 
         <div
+          id={listboxId}
+          role="listbox"
           ref={listRef}
           onWheel={(e) => e.stopPropagation()}
-          className="max-h-60 overflow-y-auto overscroll-contain space-y-0.5 pr-0.5"
+          className="max-h-[min(15rem,40dvh)] overflow-y-auto overscroll-contain space-y-0.5 pr-0.5"
         >
           {filteredOptions.length > 0 ? (
             filteredOptions.map((opt, idx) => {
@@ -220,7 +225,7 @@ export function SearchableSelect({
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   onClick={() => selectOption(opt.value)}
                   className={cn(
-                    "w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors cursor-pointer",
+                    "w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2.5 sm:py-2 text-left text-sm transition-colors cursor-pointer",
                     isSelected
                       ? "bg-primary/10 text-primary"
                       : isHighlighted

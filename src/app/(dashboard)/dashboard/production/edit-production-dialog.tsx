@@ -133,7 +133,7 @@ function EditProductionDialogForm({
 
   return (
     <form onSubmit={onSubmit}>
-      <div className="p-7 space-y-5">
+      <div className="p-5 sm:p-7 space-y-5 max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain">
         <DialogHeader className="text-left space-y-1.5">
           <div className="flex items-center gap-2.5">
             <div className="bg-primary/10 p-2 rounded-lg text-primary">
@@ -204,6 +204,7 @@ function EditProductionDialogForm({
               </label>
               <Input
                 type="number"
+                inputMode="numeric"
                 min="1"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
@@ -244,14 +245,19 @@ function EditProductionDialogForm({
         </div>
       </div>
 
-      <DialogFooter className="bg-muted/35 border-t border-border/70 px-7 py-4 gap-2.5">
-        <ActionButton variant="ghost" onClick={onClose}>
+      <DialogFooter className="bg-muted/35 border-t border-border/70 px-5 sm:px-7 py-3.5 sm:py-4 gap-2.5">
+        <ActionButton
+          variant="ghost"
+          onClick={onClose}
+          className="w-full sm:w-auto"
+        >
           İptal
         </ActionButton>
         <ActionButton
           type="submit"
           loading={loading}
           disabled={!isFormValid}
+          className="w-full sm:w-auto"
         >
           Değişiklikleri Kaydet
         </ActionButton>

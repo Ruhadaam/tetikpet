@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
@@ -48,11 +49,34 @@ export function Sidebar() {
   const isSidebarOpen = useUIStore((s) => s.isSidebarOpen)
   const setSidebarOpen = useUIStore((s) => s.setSidebarOpen)
 
+  useEffect(() => {
+    if (!isSidebarOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSidebarOpen(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+
+    const isMobile = window.matchMedia("(max-width: 1023px)").matches
+    const prevOverflow = document.body.style.overflow
+    if (isMobile) {
+      document.body.style.overflow = "hidden"
+    }
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+      if (isMobile) {
+        document.body.style.overflow = prevOverflow
+      }
+    }
+  }, [isSidebarOpen, setSidebarOpen])
+
   return (
     <>
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 top-16 z-30 bg-slate-950/45 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 top-[calc(4rem+env(safe-area-inset-top))] z-30 bg-slate-950/45 backdrop-blur-[2px] lg:hidden"
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -60,11 +84,11 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          "rail-sidebar fixed left-0 top-16 z-40 h-[calc(100dvh-4rem)] w-64 transition-transform duration-200 lg:translate-x-0",
+          "rail-sidebar fixed left-0 top-[calc(4rem+env(safe-area-inset-top))] z-40 h-[calc(100dvh-4rem-env(safe-area-inset-top))] w-[min(16rem,82vw)] lg:w-64 transition-transform duration-200 lg:translate-x-0",
           !isSidebarOpen && "-translate-x-full"
         )}
       >
-        <div className="flex h-full flex-col overflow-y-auto overscroll-contain px-3.5 py-5">
+        <div className="flex h-full flex-col overflow-y-auto overscroll-contain px-3.5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           <div className="space-y-6">
             {sidebarGroups.map((group) => (
               <div key={group.label}>
@@ -98,7 +122,7 @@ export function Sidebar() {
                         href={item.href}
                         onClick={() => setSidebarOpen(false)}
                         className={cn(
-                          "group relative flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150",
+                          "group relative flex items-center rounded-lg px-3 py-3 lg:py-2.5 text-sm font-medium transition-colors duration-150",
                           isActive
                             ? "bg-white/[0.11] text-white ring-1 ring-white/[0.12] shadow-sm font-semibold"
                             : "text-white/70 hover:bg-white/[0.06] hover:text-white"

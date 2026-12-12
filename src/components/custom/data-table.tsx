@@ -26,6 +26,7 @@ export function DataTable({
   toolbar,
   footer,
   loading = false,
+  mobileContent,
   children,
   className,
 }: {
@@ -35,6 +36,7 @@ export function DataTable({
   toolbar?: ReactNode
   footer?: ReactNode
   loading?: boolean
+  mobileContent?: ReactNode
   children: ReactNode
   className?: string
 }) {
@@ -55,7 +57,7 @@ export function DataTable({
       )}
 
       {hasTopBar && (
-        <div className="border-b border-border/75 bg-gradient-to-b from-card to-muted/25 px-5 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <div className="border-b border-border/75 bg-gradient-to-b from-card to-muted/25 px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
           {(title || subtitle || badge) && (
             <div className="space-y-0.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -72,21 +74,34 @@ export function DataTable({
             </div>
           )}
           {toolbar && (
-            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
               {toolbar}
             </div>
           )}
         </div>
       )}
 
-      <div className="w-full overflow-x-auto overflow-y-hidden">
-        <table className="w-full border-collapse text-left text-sm">
-          {children}
-        </table>
-      </div>
+      {mobileContent ? (
+        <>
+          <div className="md:hidden divide-y divide-border/60 list-rows-animate">
+            {mobileContent}
+          </div>
+          <div className="hidden md:block w-full overflow-x-auto overflow-y-hidden">
+            <table className="w-full border-collapse text-left text-sm">
+              {children}
+            </table>
+          </div>
+        </>
+      ) : (
+        <div className="w-full overflow-x-auto overflow-y-hidden">
+          <table className="w-full border-collapse text-left text-sm">
+            {children}
+          </table>
+        </div>
+      )}
 
       {footer && (
-        <div className="border-t border-border/70 bg-muted/25 px-5 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="border-t border-border/70 bg-muted/25 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           {footer}
         </div>
       )}
@@ -121,7 +136,7 @@ export function DataTableHeadCell({
     <th
       scope="col"
       className={cn(
-        "py-3.5 px-5 first:pl-6 last:pr-6 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground whitespace-nowrap",
+        "py-3.5 px-3.5 sm:px-5 first:pl-4 sm:first:pl-6 last:pr-4 sm:last:pr-6 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground whitespace-nowrap",
         alignClass[align],
         className
       )}
@@ -167,7 +182,7 @@ export function DataTableSortableHeadCell({
           : "none"
       }
       className={cn(
-        "py-3 px-5 first:pl-6 last:pr-6 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap",
+        "py-3 px-3.5 sm:px-5 first:pl-4 sm:first:pl-6 last:pr-4 sm:last:pr-6 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap",
         alignClass[align],
         className
       )}
@@ -251,7 +266,7 @@ export function DataTableCell({
   return (
     <td
       className={cn(
-        "py-4 px-5 first:pl-6 last:pr-6 align-middle whitespace-nowrap",
+        "py-4 px-3.5 sm:px-5 first:pl-4 sm:first:pl-6 last:pr-4 sm:last:pr-6 align-middle whitespace-nowrap",
         alignClass[align],
         className
       )}
@@ -288,6 +303,32 @@ export function DataTableEmpty({
         </div>
       </td>
     </tr>
+  )
+}
+
+export function DataTableMobileEmpty({
+  icon,
+  title,
+  description,
+}: {
+  icon?: ReactNode
+  title: string
+  description?: string
+}) {
+  return (
+    <div className="px-5 py-12 text-center">
+      <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
+        {icon && (
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border/80 bg-muted/40 text-muted-foreground">
+            {icon}
+          </div>
+        )}
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        {description && (
+          <p className="text-xs text-muted-foreground">{description}</p>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -363,14 +404,14 @@ export function DataTablePagination({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
         <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground mr-1">
           <select
             aria-label="Sayfa boyutu"
             value={pageSize}
             disabled={loading}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="h-8 rounded-lg border border-border/90 bg-background px-2 font-mono text-xs font-semibold text-foreground focus:outline-none focus:border-primary/60 cursor-pointer disabled:opacity-50"
+            className="h-9 sm:h-8 rounded-lg border border-border/90 bg-background px-2 font-mono text-xs font-semibold text-foreground focus:outline-none focus:border-primary/60 cursor-pointer disabled:opacity-50"
           >
             <option value={10}>10</option>
             <option value={25}>25</option>
@@ -385,16 +426,20 @@ export function DataTablePagination({
             aria-label="Önceki sayfa"
             disabled={loading || page <= 1}
             onClick={() => onPageChange(page - 1)}
-            className="btn-motion inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+            className="btn-motion inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-border/80 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
+
+          <span className="sm:hidden inline-flex items-center px-2.5 h-9 rounded-lg border border-border/80 bg-background font-mono text-xs font-semibold text-foreground tabular-nums">
+            {totalPages > 0 ? `${page} / ${totalPages}` : "0 / 0"}
+          </span>
 
           {pages.map((item, idx) =>
             item === "ellipsis" ? (
               <span
                 key={`ellipsis-${idx}`}
-                className="px-1.5 text-xs text-muted-foreground select-none"
+                className="hidden sm:inline px-1.5 text-xs text-muted-foreground select-none"
               >
                 …
               </span>
@@ -406,7 +451,7 @@ export function DataTablePagination({
                 aria-current={item === page ? "page" : undefined}
                 onClick={() => onPageChange(item)}
                 className={cn(
-                  "btn-motion inline-flex h-8 min-w-8 px-2 items-center justify-center rounded-lg text-xs font-mono font-semibold cursor-pointer disabled:opacity-60",
+                  "btn-motion hidden sm:inline-flex h-8 min-w-8 px-2 items-center justify-center rounded-lg text-xs font-mono font-semibold cursor-pointer disabled:opacity-60",
                   item === page
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "border border-border/80 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40"
@@ -422,7 +467,7 @@ export function DataTablePagination({
             aria-label="Sonraki sayfa"
             disabled={loading || totalPages === 0 || page >= totalPages}
             onClick={() => onPageChange(page + 1)}
-            className="btn-motion inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+            className="btn-motion inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-border/80 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
